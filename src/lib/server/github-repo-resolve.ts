@@ -1,6 +1,7 @@
 import type { SiteConfig } from '../site-config';
 import {
   baseRepoNameFromCompany,
+  legacyBareRepoNameFromCompany,
   legacySiteSlugRepoName,
   repoNameWithSuffix,
 } from '../repo-name';
@@ -76,23 +77,31 @@ export async function resolveCompanyGithubRepo(
     }
   }
 
-  const legacy = legacySiteSlugRepoName(company.slug);
-  if (await repoExists(owner, legacy)) {
-    const legacyCfg = await readSiteConfigFromRepo(owner, legacy);
-    if (!legacyCfg || legacyCfg.companyId === company.id) {
-      const target = await pickAvailableRepoName(owner, company);
-      if (legacy !== target) {
-        return { repoName: target, renameFrom: legacy, reusedExisting: true };
-      }
-      return { repoName: legacy, renameFrom: null, reusedExisting: true };
+  const targetName = await pickAvailableRepoName(owner, company);
+
+  const tryRenameLegacy = async (legacyName: string): Promise<ResolvedCompanyRepo | null> => {
+    if (!(await repoExists(owner, legacyName))) return null;
+    const legacyCfg = await readSiteConfigFromRepo(owner, legacyName);
+    if (legacyCfg && legacyCfg.companyId !== company.id) return null;
+    if (legacyName !== targetName) {
+      return { repoName: targetName, renameFrom: legacyName, reusedExisting: true };
     }
+    return { repoName: legacyName, renameFrom: null, reusedExisting: true };
+  };
+
+  const fromSitePrefix = await tryRenameLegacy(legacySiteSlugRepoName(company.slug));
+  if (fromSitePrefix) return fromSitePrefix;
+
+  const bare = legacyBareRepoNameFromCompany(company);
+  if (bare !== targetName) {
+    const fromBare = await tryRenameLegacy(bare);
+    if (fromBare) return fromBare;
   }
 
-  const target = await pickAvailableRepoName(owner, company);
-  if (await repoExists(owner, target)) {
-    return { repoName: target, renameFrom: null, reusedExisting: true };
+  if (await repoExists(owner, targetName)) {
+    return { repoName: targetName, renameFrom: null, reusedExisting: true };
   }
-  return { repoName: target, renameFrom: null, reusedExisting: false };
+  return { repoName: targetName, renameFrom: null, reusedExisting: false };
 }
 
 export async function applyGithubRepoRename(

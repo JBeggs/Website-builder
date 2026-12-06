@@ -1,6 +1,24 @@
 /** GitHub / Vercel project name derived from company display name (shared client + server). */
 
 const MAX_REPO_NAME_LEN = 90;
+const DEFAULT_SITE_REPO_SUFFIX = '-website';
+
+function normalizeSiteRepoSuffix(raw: string | undefined): string {
+  if (raw === undefined || raw === '') return DEFAULT_SITE_REPO_SUFFIX;
+  return raw.startsWith('-') ? raw : `-${raw}`;
+}
+
+/** Server + build-time (publish API). */
+export function getSiteRepoSuffix(): string {
+  return normalizeSiteRepoSuffix(process.env.SITE_REPO_SUFFIX);
+}
+
+/** Browser preview in publish panel — set NEXT_PUBLIC_SITE_REPO_SUFFIX to match server. */
+export function getPublicSiteRepoSuffix(): string {
+  return normalizeSiteRepoSuffix(
+    process.env.NEXT_PUBLIC_SITE_REPO_SUFFIX ?? process.env.SITE_REPO_SUFFIX
+  );
+}
 
 export function slugifyRepoName(input: string, maxLen = MAX_REPO_NAME_LEN): string {
   let s = input
@@ -16,17 +34,37 @@ export function slugifyRepoName(input: string, maxLen = MAX_REPO_NAME_LEN): stri
   return s;
 }
 
-export function baseRepoNameFromCompany(company: { name: string; slug: string }): string {
+export function companyNameSlug(company: { name: string; slug: string }): string {
   const fromName = slugifyRepoName(company.name.trim());
   if (fromName) return fromName;
   const fromSlug = slugifyRepoName(company.slug.trim());
   return fromSlug || 'store';
 }
 
+function withSiteRepoSuffix(slugPart: string, suffix: string): string {
+  const maxBase = Math.max(1, MAX_REPO_NAME_LEN - suffix.length);
+  const trimmed =
+    slugPart.length > maxBase ? slugPart.slice(0, maxBase).replace(/-+$/, '') : slugPart;
+  return `${trimmed}${suffix}`;
+}
+
+export function baseRepoNameFromCompany(
+  company: { name: string; slug: string },
+  suffix = getSiteRepoSuffix()
+): string {
+  return withSiteRepoSuffix(companyNameSlug(company), suffix);
+}
+
 export function legacySiteSlugRepoName(companySlug: string): string {
   return `site-${slugifyRepoName(companySlug)}`;
 }
 
+/** Pre–`-website` repos (company slug only, no site- prefix). */
+export function legacyBareRepoNameFromCompany(company: { name: string; slug: string }): string {
+  return companyNameSlug(company);
+}
+
+/** Collision suffix: `everloom-website-2`, `everloom-website-3`, … */
 export function repoNameWithSuffix(base: string, suffixIndex: number): string {
   if (suffixIndex <= 1) return base;
   const suffix = `-${suffixIndex}`;
@@ -37,9 +75,8 @@ export function repoNameWithSuffix(base: string, suffixIndex: number): string {
   return `${trimmed}${suffix}`;
 }
 
-/** Client-side preview (collision suffixes resolved only on server). */
 export function previewRepoNameForCompany(company: { name: string; slug: string }): string {
-  return baseRepoNameFromCompany(company);
+  return baseRepoNameFromCompany(company, getPublicSiteRepoSuffix());
 }
 
 export function parseRepoNameFromFullName(full?: string): string | null {

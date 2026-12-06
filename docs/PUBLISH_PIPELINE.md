@@ -1,6 +1,6 @@
 # Publish pipeline
 
-Each company gets a GitHub repo named from the **company name** (slugified, no `site-` prefix) and a matching Vercel project. Legacy `site-{slug}` repos are renamed on the next publish. The builder calls `/api/publish` (managers only).
+Each company gets a GitHub repo `{company-slug}{SITE_REPO_SUFFIX}` (default `everloom-website`) and a matching Vercel project. Collisions use `-2`, `-3` after the full name (`everloom-website-2`). Legacy `site-{slug}` and older bare-slug repos are renamed on publish. The builder calls `/api/publish` (managers only).
 
 ## Stored metadata
 

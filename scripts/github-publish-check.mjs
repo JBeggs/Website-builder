@@ -43,4 +43,10 @@ function slugifyRepoName(input, maxLen = 90) {
 assert.equal(slugifyRepoName('Test Company 1!'), 'test-company-1');
 assert.equal(slugifyRepoName(''), '');
 
+function withSuffix(slug, suffix = '-website') {
+  return `${slug}${suffix}`;
+}
+assert.equal(withSuffix('everloom'), 'everloom-website');
+assert.equal(`${withSuffix('everloom')}-2`, 'everloom-website-2');
+
 console.log('github-publish-check: ok');

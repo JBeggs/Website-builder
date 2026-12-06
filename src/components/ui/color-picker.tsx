@@ -8,6 +8,7 @@ interface ColorPickerProps {
   onChange: (color: string) => void;
   label?: string;
   presets?: string[];
+  disabled?: boolean;
 }
 
 const DEFAULT_PRESETS = [
@@ -25,7 +26,13 @@ const DEFAULT_PRESETS = [
   '#000000', // black
 ];
 
-export function ColorPicker({ value, onChange, label, presets = DEFAULT_PRESETS }: ColorPickerProps) {
+export function ColorPicker({
+  value,
+  onChange,
+  label,
+  presets = DEFAULT_PRESETS,
+  disabled,
+}: ColorPickerProps) {
   const [showPicker, setShowPicker] = useState(false);
 
   return (
@@ -34,8 +41,12 @@ export function ColorPicker({ value, onChange, label, presets = DEFAULT_PRESETS 
       <div className="relative">
         <button
           type="button"
-          onClick={() => setShowPicker(!showPicker)}
-          className="flex w-full items-center gap-3 rounded-lg border border-gray-300 bg-white px-3 py-2 text-left text-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          disabled={disabled}
+          onClick={() => !disabled && setShowPicker(!showPicker)}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-lg border border-gray-300 bg-white px-3 py-2 text-left text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500',
+            disabled ? 'cursor-not-allowed bg-gray-50 opacity-70' : 'hover:bg-gray-50'
+          )}
         >
           <div
             className="h-6 w-6 rounded-md border border-gray-200"

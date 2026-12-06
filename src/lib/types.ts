@@ -4,6 +4,7 @@ export interface User {
   first_name?: string;
   last_name?: string;
   username?: string;
+  is_owner?: boolean;
 }
 
 export interface Profile {
@@ -22,10 +23,20 @@ export interface Profile {
   phone_verified_at?: string;
 }
 
+export interface LoginProfile {
+  role: Profile['role'];
+  is_verified?: boolean;
+  email_verified?: boolean;
+  pending_email?: string;
+  phone_verified?: boolean;
+  phone_e164?: string;
+}
+
 export interface Company {
   id: string;
   slug: string;
   name: string;
+  is_owner?: boolean;
   first_name?: string;
   last_name?: string;
   legal_name?: string;
@@ -52,6 +63,23 @@ export interface Company {
   plan: 'free' | 'basic' | 'premium' | 'enterprise';
   created_at: string;
   updated_at: string;
+}
+
+/** Fields accepted by PATCH on EcommerceCompanySerializer (write). */
+export interface CompanyUpdatePayload {
+  name?: string;
+  description?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  address_street?: string;
+  address_suburb?: string;
+  address_city?: string;
+  address_province?: string;
+  address_postal_code?: string;
+  address_country?: string;
+  brand_color?: string;
+  logo_id?: string | null;
 }
 
 export interface Media {
@@ -109,7 +137,7 @@ export interface LoginResponse {
   access: string;
   refresh: string;
   user: User;
-  profile?: Profile;
+  profile?: LoginProfile;
   company?: Company;
 }
 

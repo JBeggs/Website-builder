@@ -4,11 +4,13 @@ import type {
   RegisterData,
   RegisterResponse,
   Company,
+  CompanyUpdatePayload,
   Product,
   Category,
   Media,
 } from './types';
 import { notifyAuthSessionExpired } from './auth-events';
+import { storeAuthSessionMeta, clearAuthSessionMeta } from './auth-session';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://3pillars.pythonanywhere.com/api';
 
@@ -44,6 +46,7 @@ function clearTokens(): void {
   if (typeof window === 'undefined') return;
   localStorage.removeItem('auth_tokens');
   localStorage.removeItem('company_id');
+  clearAuthSessionMeta();
 }
 
 function getStoredCompanyId(): string | null {
@@ -148,6 +151,13 @@ export const auth = {
     if (response.company?.id) {
       storeCompanyId(response.company.id);
     }
+    const isOwner = Boolean(
+      response.user?.is_owner ?? response.company?.is_owner
+    );
+    storeAuthSessionMeta({
+      isCompanyOwner: isOwner,
+      profileRole: response.profile?.role ?? null,
+    });
     return response;
   },
 
@@ -182,6 +192,10 @@ export const auth = {
     if (response.company?.id) {
       storeCompanyId(response.company.id);
     }
+    storeAuthSessionMeta({
+      isCompanyOwner: true,
+      profileRole: response.profile?.role ?? 'business_owner',
+    });
     return response;
   },
 
@@ -235,10 +249,21 @@ export const companies = {
   },
 
   async getCurrent(): Promise<Company> {
-    return fetchApi('/v1/companies/me/');
+    const response = await fetchApi<
+      Company | { success?: boolean; data?: Company }
+    >('/v1/companies/me/');
+    if (
+      response &&
+      typeof response === 'object' &&
+      'data' in response &&
+      response.data
+    ) {
+      return response.data;
+    }
+    return response as Company;
   },
 
-  async update(id: string, data: Partial<Company>): Promise<Company> {
+  async update(id: string, data: CompanyUpdatePayload): Promise<Company> {
     return fetchApi(`/v1/companies/${id}/`, {
       method: 'PATCH',
       body: JSON.stringify(data),

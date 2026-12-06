@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Building2,
@@ -11,19 +11,27 @@ import {
   ArrowRight,
   ArrowLeft,
   Upload,
-  Share2,
+  Lock,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import { companies, media } from '@/lib/api';
+import { companies, media, ApiError } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
 import { ColorPicker } from '@/components/ui/color-picker';
 import { FileUpload } from '@/components/ui/file-upload';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/page-header';
 import { AppImage } from '@/components/ui/app-image';
+import { isCompanySetupComplete } from '@/lib/company-setup';
+import {
+  buildCompanyUpdatePayload,
+  companyToFormFields,
+  summarizeCompanyChanges,
+  type WizardFormFields,
+} from '@/lib/company-patch';
 import type { Company } from '@/lib/types';
 
 type WizardStep = {
@@ -73,69 +81,144 @@ const layouts = [
   { id: 'bold', name: 'Bold', description: 'Eye-catching and colorful' },
 ];
 
-export default function WizardPage() {
+function layoutStorageKey(companyId: string) {
+  return `sitebuilder_layout_${companyId}`;
+}
+
+type WizardFlowProps = {
+  company: Company;
+  setCompany: (company: Company) => void;
+  canManageCompany: boolean;
+};
+
+function WizardFlow({ company, setCompany, canManageCompany }: WizardFlowProps) {
   const router = useRouter();
-  const { company, setCompany } = useAuth();
+  const editMode = isCompanySetupComplete(company);
+  const readOnly = editMode && !canManageCompany;
+
+  const initialFields = companyToFormFields(company);
+  const initialLogoUrl = company.logo_url || company.logo?.file_url || null;
+
   const [currentStep, setCurrentStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [pendingChangeList, setPendingChangeList] = useState<
+    { label: string; from: string; to: string }[]
+  >([]);
 
-  const [formData, setFormData] = useState({
-    name: company?.name || '',
-    description: company?.description || '',
-    email: company?.email || '',
-    phone: company?.phone || '',
-    website: company?.website || '',
-    address_street: company?.address_street || '',
-    address_suburb: company?.address_suburb || '',
-    address_city: company?.address_city || '',
-    address_province: company?.address_province || '',
-    address_postal_code: company?.address_postal_code || '',
-    brand_color: company?.brand_color || '#3B82F6',
-    layout: 'modern',
+  const [baseline, setBaseline] = useState<WizardFormFields>(initialFields);
+  const [formData, setFormData] = useState<WizardFormFields>(initialFields);
+  const [storeLayout, setStoreLayout] = useState(() => {
+    if (typeof window === 'undefined') return 'modern';
+    return localStorage.getItem(layoutStorageKey(company.id)) || 'modern';
   });
 
   const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(company?.logo_url || null);
+  const [logoRemoved, setLogoRemoved] = useState(false);
+  const [logoPreview, setLogoPreview] = useState<string | null>(initialLogoUrl);
+  const [baselineLogoLabel, setBaselineLogoLabel] = useState(
+    initialLogoUrl ? 'Uploaded logo' : 'No logo'
+  );
+
+  const fieldChanges = useMemo(
+    () =>
+      summarizeCompanyChanges(baseline, formData, {
+        logoChanged: Boolean(logoFile),
+        logoRemoved,
+        logoLabel: baselineLogoLabel,
+      }),
+    [baseline, formData, logoFile, logoRemoved, baselineLogoLabel]
+  );
+
+  const hasUnsavedChanges = fieldChanges.length > 0;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (readOnly) return;
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleLogoSelect = useCallback((file: File) => {
-    setLogoFile(file);
-    setLogoPreview(URL.createObjectURL(file));
-  }, []);
+  const handleLogoSelect = useCallback(
+    (file: File) => {
+      if (readOnly) return;
+      setLogoFile(file);
+      setLogoRemoved(false);
+      setLogoPreview(URL.createObjectURL(file));
+    },
+    [readOnly]
+  );
 
   const handleLogoRemove = useCallback(() => {
+    if (readOnly) return;
     setLogoFile(null);
+    setLogoRemoved(true);
     setLogoPreview(null);
-  }, []);
+  }, [readOnly]);
 
-  const saveCompanyDetails = async () => {
-    if (!company?.id) return;
+  const handleLayoutSelect = (layoutId: string) => {
+    if (readOnly) return;
+    setStoreLayout(layoutId);
+    if (company?.id && typeof window !== 'undefined') {
+      localStorage.setItem(layoutStorageKey(company.id), layoutId);
+    }
+  };
+
+  const persistCompany = async () => {
+    if (!company?.id || readOnly) return;
+
+    const logoPatch = logoRemoved
+      ? { logo_id: null as string | null }
+      : logoFile
+        ? { logo_id: (await media.upload(logoFile)).id }
+        : undefined;
+
+    const payload = buildCompanyUpdatePayload(baseline, formData, logoPatch);
+
+    if (Object.keys(payload).length === 0) {
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
     try {
-      let logoUrl = company.logo_url;
-      if (logoFile) {
-        const uploadedMedia = await media.upload(logoFile);
-        logoUrl = uploadedMedia.file_url;
-      }
-
-      const updatedCompany = await companies.update(company.id, {
-        ...formData,
-        logo_url: logoUrl,
-      } as Partial<Company>);
-
+      const updatedCompany = await companies.update(company.id, payload);
       setCompany(updatedCompany);
+      const nextBaseline = companyToFormFields(updatedCompany);
+      setBaseline(nextBaseline);
+      setFormData(nextBaseline);
+      const logoUrl = updatedCompany.logo_url || updatedCompany.logo?.file_url || null;
+      setLogoPreview(logoUrl);
+      setBaselineLogoLabel(logoUrl ? 'Uploaded logo' : 'No logo');
+      setLogoFile(null);
+      setLogoRemoved(false);
     } catch (err) {
-      setError('Failed to save company details. Please try again.');
+      if (err instanceof ApiError && err.status === 403) {
+        setError(
+          'You do not have permission to update this store. Ask the store owner to grant you business owner access in 3pillars.'
+        );
+      } else {
+        setError('Failed to save company details. Please try again.');
+      }
       throw err;
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const requestSaveWithConfirm = () => {
+    if (!hasUnsavedChanges) return;
+    setPendingChangeList(fieldChanges);
+    setConfirmOpen(true);
+  };
+
+  const confirmSave = async () => {
+    try {
+      await persistCompany();
+      setConfirmOpen(false);
+    } catch {
+      setConfirmOpen(false);
     }
   };
 
@@ -143,12 +226,12 @@ export default function WizardPage() {
     setError(null);
 
     try {
-      if (currentStep === 0 || currentStep === 1) {
-        await saveCompanyDetails();
+      if (!editMode && canManageCompany && (currentStep === 0 || currentStep === 1)) {
+        await persistCompany();
       }
       setCurrentStep((prev) => Math.min(prev + 1, steps.length - 1));
     } catch {
-      // Error already set in saveCompanyDetails
+      // Error shown in persistCompany
     }
   };
 
@@ -160,7 +243,14 @@ export default function WizardPage() {
     router.push('/dashboard');
   };
 
+  const showSaveButton =
+    editMode &&
+    canManageCompany &&
+    (steps[currentStep].id === 'company' || steps[currentStep].id === 'branding');
+
   const renderStepContent = () => {
+    const inputProps = { disabled: readOnly };
+
     switch (steps[currentStep].id) {
       case 'company':
         return (
@@ -172,6 +262,7 @@ export default function WizardPage() {
               onChange={handleChange}
               placeholder="Your Business Name"
               required
+              {...inputProps}
             />
 
             <Textarea
@@ -181,6 +272,7 @@ export default function WizardPage() {
               onChange={handleChange}
               placeholder="Tell customers about your business..."
               rows={3}
+              {...inputProps}
             />
 
             <div className="grid gap-4 sm:grid-cols-2">
@@ -191,6 +283,7 @@ export default function WizardPage() {
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="contact@example.com"
+                {...inputProps}
               />
               <Input
                 type="tel"
@@ -199,6 +292,7 @@ export default function WizardPage() {
                 value={formData.phone}
                 onChange={handleChange}
                 placeholder="+27 12 345 6789"
+                {...inputProps}
               />
             </div>
 
@@ -208,6 +302,7 @@ export default function WizardPage() {
               value={formData.website}
               onChange={handleChange}
               placeholder="https://www.example.com"
+              {...inputProps}
             />
 
             <div className="border-t pt-4">
@@ -219,6 +314,7 @@ export default function WizardPage() {
                   value={formData.address_street}
                   onChange={handleChange}
                   placeholder="123 Main Street"
+                  {...inputProps}
                 />
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Input
@@ -227,6 +323,7 @@ export default function WizardPage() {
                     value={formData.address_suburb}
                     onChange={handleChange}
                     placeholder="Sandton"
+                    {...inputProps}
                   />
                   <Input
                     name="address_city"
@@ -234,6 +331,7 @@ export default function WizardPage() {
                     value={formData.address_city}
                     onChange={handleChange}
                     placeholder="Johannesburg"
+                    {...inputProps}
                   />
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -243,6 +341,7 @@ export default function WizardPage() {
                     value={formData.address_province}
                     onChange={handleChange}
                     placeholder="Gauteng"
+                    {...inputProps}
                   />
                   <Input
                     name="address_postal_code"
@@ -250,6 +349,7 @@ export default function WizardPage() {
                     value={formData.address_postal_code}
                     onChange={handleChange}
                     placeholder="2196"
+                    {...inputProps}
                   />
                 </div>
               </div>
@@ -266,29 +366,36 @@ export default function WizardPage() {
               onFileSelect={handleLogoSelect}
               preview={logoPreview}
               onRemove={handleLogoRemove}
+              disabled={readOnly}
             />
 
             <ColorPicker
               label="Brand Color"
               value={formData.brand_color}
-              onChange={(color) => setFormData((prev) => ({ ...prev, brand_color: color }))}
+              onChange={(color) =>
+                !readOnly && setFormData((prev) => ({ ...prev, brand_color: color }))
+              }
+              disabled={readOnly}
             />
 
             <div>
               <label className="mb-3 block text-sm font-medium text-gray-700">
                 Store Layout
+                <span className="ml-2 text-xs font-normal text-gray-500">(saved on this device only)</span>
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 {layouts.map((layout) => (
                   <button
                     key={layout.id}
                     type="button"
-                    onClick={() => setFormData((prev) => ({ ...prev, layout: layout.id }))}
+                    disabled={readOnly}
+                    onClick={() => handleLayoutSelect(layout.id)}
                     className={cn(
                       'rounded-lg border-2 p-4 text-left transition-colors',
-                      formData.layout === layout.id
+                      storeLayout === layout.id
                         ? 'border-blue-500 bg-blue-50'
-                        : 'border-gray-200 hover:border-gray-300'
+                        : 'border-gray-200 hover:border-gray-300',
+                      readOnly && 'cursor-not-allowed opacity-70'
                     )}
                   >
                     <p className="font-medium text-gray-900">{layout.name}</p>
@@ -321,7 +428,9 @@ export default function WizardPage() {
                   <p className="font-semibold" style={{ color: formData.brand_color }}>
                     {formData.name || 'Your Store Name'}
                   </p>
-                  <p className="text-sm text-gray-500">{layouts.find(l => l.id === formData.layout)?.name} layout</p>
+                  <p className="text-sm text-gray-500">
+                    {layouts.find((l) => l.id === storeLayout)?.name} layout
+                  </p>
                 </div>
               </div>
             </div>
@@ -390,6 +499,7 @@ export default function WizardPage() {
                       <input
                         type="checkbox"
                         defaultChecked
+                        disabled={readOnly}
                         className="h-4 w-4 rounded border-gray-300 text-blue-600"
                       />
                       <span className="text-gray-700">{option}</span>
@@ -398,50 +508,25 @@ export default function WizardPage() {
                 )}
               </div>
             </div>
-
-            <div className="rounded-lg bg-yellow-50 p-4">
-              <p className="text-sm text-yellow-800">
-                <strong>Note:</strong> Courier Guy API credentials are configured in your backend.
-                Contact support if you need to update them.
-              </p>
-            </div>
           </div>
         );
 
       case 'complete':
         return (
-          <div className="text-center py-8">
+          <div className="py-8 text-center">
             <div className="mb-6 flex justify-center">
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
                 <CheckCircle className="h-10 w-10 text-green-600" />
               </div>
             </div>
-            <h2 className="text-2xl font-bold text-gray-900">Your store is ready!</h2>
+            <h2 className="text-2xl font-bold text-gray-900">
+              {editMode ? 'Review complete' : 'Your store is ready!'}
+            </h2>
             <p className="mt-2 text-gray-600">
-              You&apos;ve completed the basic setup. You can now start adding products and
-              sharing your store.
+              {editMode
+                ? 'Use Save changes when you update company details or branding.'
+                : "You've completed the basic setup. You can now start adding products and sharing your store."}
             </p>
-
-            <div className="mt-8 grid gap-4 sm:grid-cols-2">
-              <Card>
-                <CardContent className="py-6 text-center">
-                  <Package className="mx-auto mb-3 h-8 w-8 text-blue-600" />
-                  <h3 className="font-medium text-gray-900">Add Products</h3>
-                  <p className="mt-1 text-sm text-gray-500">
-                    Start listing your products for sale
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="py-6 text-center">
-                  <Share2 className="mx-auto mb-3 h-8 w-8 text-green-600" />
-                  <h3 className="font-medium text-gray-900">Share Your Store</h3>
-                  <p className="mt-1 text-sm text-gray-500">
-                    Post to social media and reach customers
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
           </div>
         );
 
@@ -453,12 +538,34 @@ export default function WizardPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
-        title="Website Builder Wizard"
-        description="Set up your online store step by step — details, branding, products, and shipping."
+        title={editMode ? 'Review & edit your store' : 'Website Builder Wizard'}
+        description={
+          editMode
+            ? 'Browse your setup steps and save company or branding changes only when you are ready.'
+            : 'Set up your online store step by step — details, branding, products, and shipping.'
+        }
       />
 
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
+      {readOnly && (
+        <div className="mb-6 flex gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <p>
+            <strong>View only.</strong> You are not the store owner and your account does not have
+            business owner access. Ask the store owner to grant you the business owner role in
+            3pillars if you need to edit these details.
+          </p>
+        </div>
+      )}
+
+      {editMode && canManageCompany && hasUnsavedChanges && (
+        <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+          You have unsaved changes. Use <strong>Save changes</strong> before leaving if you want to
+          keep them.
+        </div>
+      )}
+
+      <div className="mb-8 overflow-x-auto">
+        <div className="flex min-w-[36rem] items-center justify-between">
           {steps.map((step, index) => {
             const Icon = step.icon;
             const isActive = index === currentStep;
@@ -473,8 +580,8 @@ export default function WizardPage() {
                       isActive
                         ? 'border-blue-600 bg-blue-600 text-white'
                         : isCompleted
-                        ? 'border-green-500 bg-green-500 text-white'
-                        : 'border-gray-300 bg-white text-gray-400'
+                          ? 'border-green-500 bg-green-500 text-white'
+                          : 'border-gray-300 bg-white text-gray-400'
                     )}
                   >
                     {isCompleted ? (
@@ -514,14 +621,12 @@ export default function WizardPage() {
           </div>
 
           {error && (
-            <div className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </div>
+            <div className="mb-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
           )}
 
           {renderStepContent()}
 
-          <div className="mt-8 flex items-center justify-between border-t pt-6">
+          <div className="mt-8 flex flex-col gap-3 border-t pt-6 sm:flex-row sm:items-center sm:justify-between">
             <Button
               variant="outline"
               onClick={prevStep}
@@ -532,17 +637,79 @@ export default function WizardPage() {
               Back
             </Button>
 
-            {currentStep === steps.length - 1 ? (
-              <Button onClick={finishWizard}>Go to Dashboard</Button>
-            ) : (
-              <Button onClick={nextStep} isLoading={isLoading}>
-                {currentStep === steps.length - 2 ? 'Finish Setup' : 'Next Step'}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            )}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {showSaveButton && (
+                <Button
+                  variant="secondary"
+                  onClick={requestSaveWithConfirm}
+                  disabled={!hasUnsavedChanges || isLoading || readOnly}
+                >
+                  Save changes
+                </Button>
+              )}
+
+              {currentStep === steps.length - 1 ? (
+                <Button onClick={finishWizard}>Go to Dashboard</Button>
+              ) : (
+                <Button onClick={nextStep} isLoading={isLoading && !editMode}>
+                  {currentStep === steps.length - 2 ? 'Finish Setup' : 'Next Step'}
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Save changes to your store?"
+        description="These updates will be written to your live company profile on 3pillars."
+        confirmLabel="Save changes"
+        onConfirm={confirmSave}
+        onCancel={() => setConfirmOpen(false)}
+        isLoading={isLoading}
+      >
+        <ul className="max-h-48 space-y-2 overflow-y-auto text-sm text-gray-700">
+          {pendingChangeList.map((change) => (
+            <li key={change.label} className="rounded-md bg-gray-50 px-3 py-2">
+              <span className="font-medium text-gray-900">{change.label}</span>
+              <div className="mt-1 text-gray-600">
+                {change.from} → {change.to}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </ConfirmDialog>
     </div>
+  );
+}
+
+export default function WizardPage() {
+  const { company, setCompany, canManageCompany, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[40vh] items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (!company) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+        <p className="text-gray-600">No company is linked to your account yet.</p>
+      </div>
+    );
+  }
+
+  return (
+    <WizardFlow
+      key={company.id}
+      company={company}
+      setCompany={setCompany}
+      canManageCompany={canManageCompany}
+    />
   );
 }

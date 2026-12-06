@@ -14,6 +14,7 @@ interface FileUploadProps {
   onRemove?: () => void;
   error?: string;
   className?: string;
+  disabled?: boolean;
 }
 
 export function FileUpload({
@@ -25,12 +26,14 @@ export function FileUpload({
   onRemove,
   error,
   className,
+  disabled,
 }: FileUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const handleFile = useCallback(
     (file: File) => {
+      if (disabled) return;
       setLocalError(null);
       if (maxSize && file.size > maxSize) {
         setLocalError(`File size must be less than ${Math.round(maxSize / 1024 / 1024)}MB`);
@@ -38,7 +41,7 @@ export function FileUpload({
       }
       onFileSelect(file);
     },
-    [maxSize, onFileSelect]
+    [disabled, maxSize, onFileSelect]
   );
 
   const handleDrop = useCallback(
@@ -67,7 +70,7 @@ export function FileUpload({
         {label && <label className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>}
         <div className="relative h-48 overflow-hidden rounded-lg border border-gray-200">
           <AppImage src={preview} alt="Preview" fill className="object-cover" />
-          {onRemove && (
+          {onRemove && !disabled && (
             <button
               type="button"
               onClick={onRemove}

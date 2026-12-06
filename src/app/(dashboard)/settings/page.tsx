@@ -9,9 +9,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColorPicker } from '@/components/ui/color-picker';
 import { PageHeader } from '@/components/layout/page-header';
+import { PublishPanel } from '@/components/publish/publish-panel';
 
 export default function SettingsPage() {
-  const { company, setCompany } = useAuth();
+  const { company, setCompany, canManageCompany } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +62,16 @@ export default function SettingsPage() {
         title="Settings"
         description="Manage your store settings, contact details, and branding."
       />
+
+      {company && (
+        <div className="mb-8">
+          <PublishPanel
+            company={company}
+            canManage={canManageCompany}
+            onPublished={(url) => setCompany({ ...company, website: url })}
+          />
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {error && (

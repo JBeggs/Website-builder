@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "companyId": "",
+  "companySlug": "",
+  "layout": "modern",
+  "brandColor": "#3B82F6",
+  "logoUrl": "",
+  "name": "Demo Store",
+  "description": "Storefront placeholder — replaced on publish.",
+  "contact": {
+    "email": "",
+    "phone": "",
+    "addressLine": ""
+  },
+  "publish": {
+    "githubRepo": "",
+    "vercelProjectId": "",
+    "liveUrl": ""
+  }
+}

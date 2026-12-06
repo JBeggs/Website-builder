@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
         hostname: "3pillars.pythonanywhere.com",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "placehold.co",
+        pathname: "/**",
+      },
     ],
   },
   cacheComponents: true,

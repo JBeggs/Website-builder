@@ -33,6 +33,7 @@ import {
 } from '@/lib/company-patch';
 import type { Company } from '@/lib/types';
 import { ProductsManager } from '@/components/products/products-manager';
+import { PublishPanel } from '@/components/publish/publish-panel';
 
 type WizardStep = {
   id: string;
@@ -491,20 +492,28 @@ function WizardFlow({ company, setCompany, canManageCompany }: WizardFlowProps) 
 
       case 'complete':
         return (
-          <div className="py-8 text-center">
-            <div className="mb-6 flex justify-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
-                <CheckCircle className="h-10 w-10 text-green-600" />
+          <div className="space-y-8">
+            <div className="py-4 text-center">
+              <div className="mb-6 flex justify-center">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
+                  <CheckCircle className="h-10 w-10 text-green-600" />
+                </div>
               </div>
+              <h2 className="text-2xl font-bold text-gray-900">
+                {editMode ? 'Review complete' : 'Your store is ready!'}
+              </h2>
+              <p className="mt-2 text-gray-600">
+                {editMode
+                  ? 'Save company changes above, then publish to push your live storefront.'
+                  : 'Publish when you are ready to provision your GitHub repo and Vercel site.'}
+              </p>
             </div>
-            <h2 className="text-2xl font-bold text-gray-900">
-              {editMode ? 'Review complete' : 'Your store is ready!'}
-            </h2>
-            <p className="mt-2 text-gray-600">
-              {editMode
-                ? 'Use Save changes when you update company details or branding.'
-                : "You've completed the basic setup. You can now start adding products and sharing your store."}
-            </p>
+            <PublishPanel
+              company={company}
+              canManage={canManageCompany && !readOnly}
+              compact
+              onPublished={(url) => setCompany({ ...company, website: url })}
+            />
           </div>
         );
 

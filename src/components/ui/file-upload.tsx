@@ -3,6 +3,7 @@
 import { useCallback, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Upload, X, Image as ImageIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { AppImage } from '@/components/ui/app-image';
 
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
@@ -64,8 +65,8 @@ export function FileUpload({
     return (
       <div className={cn('relative', className)}>
         {label && <label className="mb-1.5 block text-sm font-medium text-gray-700">{label}</label>}
-        <div className="relative overflow-hidden rounded-lg border border-gray-200">
-          <img src={preview} alt="Preview" className="h-48 w-full object-cover" />
+        <div className="relative h-48 overflow-hidden rounded-lg border border-gray-200">
+          <AppImage src={preview} alt="Preview" fill className="object-cover" />
           {onRemove && (
             <button
               type="button"

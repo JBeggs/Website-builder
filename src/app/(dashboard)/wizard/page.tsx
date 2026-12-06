@@ -11,6 +11,7 @@ import {
   ArrowRight,
   ArrowLeft,
   Upload,
+  Share2,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { companies, media } from '@/lib/api';
@@ -21,6 +22,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ColorPicker } from '@/components/ui/color-picker';
 import { FileUpload } from '@/components/ui/file-upload';
 import { cn } from '@/lib/utils';
+import { PageHeader } from '@/components/layout/page-header';
+import { AppImage } from '@/components/ui/app-image';
 import type { Company } from '@/lib/types';
 
 type WizardStep = {
@@ -299,9 +302,11 @@ export default function WizardPage() {
               <h4 className="mb-2 font-medium text-gray-900">Preview</h4>
               <div className="flex items-center gap-4">
                 {logoPreview ? (
-                  <img
+                  <AppImage
                     src={logoPreview}
                     alt="Logo preview"
+                    width={64}
+                    height={64}
                     className="h-16 w-16 rounded-lg object-cover"
                   />
                 ) : (
@@ -336,12 +341,14 @@ export default function WizardPage() {
               <p className="mt-2 text-gray-500">
                 You can add products now or skip this step and add them later from your dashboard.
               </p>
-              <div className="mt-6 flex justify-center gap-3">
-                <Button variant="outline">
+              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+                <Button variant="outline" disabled title="Coming in a future update">
                   <Upload className="mr-2 h-4 w-4" />
-                  Import CSV
+                  Import CSV (soon)
                 </Button>
-                <Button>Add Product Manually</Button>
+                <Button disabled title="Use the dashboard products UI when available">
+                  Add product manually (soon)
+                </Button>
               </div>
             </div>
 
@@ -367,8 +374,8 @@ export default function WizardPage() {
                   <p className="mt-1 text-sm text-gray-500">
                     Integrated shipping with real-time quotes and tracking.
                   </p>
-                  <p className="mt-2 text-sm text-green-600">
-                    Already configured on your backend
+                  <p className="mt-2 text-sm text-gray-600">
+                    Connect your Courier Guy credentials in the 3pillars backend admin when ready.
                   </p>
                 </div>
               </div>
@@ -445,12 +452,10 @@ export default function WizardPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Website Builder Wizard</h1>
-        <p className="mt-1 text-gray-600">
-          Let&apos;s set up your online store step by step.
-        </p>
-      </div>
+      <PageHeader
+        title="Website Builder Wizard"
+        description="Set up your online store step by step — details, branding, products, and shipping."
+      />
 
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -539,28 +544,5 @@ export default function WizardPage() {
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-function Share2(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <circle cx="18" cy="5" r="3" />
-      <circle cx="6" cy="12" r="3" />
-      <circle cx="18" cy="19" r="3" />
-      <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" />
-      <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
-    </svg>
   );
 }

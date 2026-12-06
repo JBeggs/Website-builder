@@ -67,6 +67,18 @@ A combined website builder wizard and social posting tool, designed for easy onl
 
 6. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
+### QA capture script (optional)
+
+With the dev server running on port 3000:
+
+```bash
+npm install -D playwright
+npx playwright install chromium
+node scripts/capture-and-test.mjs
+```
+
+This hits the production API smoke tests and saves desktop/mobile screenshots under `/opt/cursor/artifacts` when run in Cloud Agent.
+
 ### Building for Production
 
 ```bash

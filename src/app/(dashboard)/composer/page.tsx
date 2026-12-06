@@ -28,6 +28,8 @@ import {
   supportsDirectShare,
 } from '@/lib/share';
 import type { SocialPlatform } from '@/lib/types';
+import { PageHeader } from '@/components/layout/page-header';
+import { AppImage } from '@/components/ui/app-image';
 
 const platforms: { id: SocialPlatform; icon: React.ReactNode }[] = [
   {
@@ -210,12 +212,10 @@ export default function ComposerPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Compose Post</h1>
-        <p className="mt-1 text-gray-600">
-          Create once, share everywhere. Select platforms and compose your message.
-        </p>
-      </div>
+      <PageHeader
+        title="Compose Post"
+        description="Create once, share everywhere. Select platforms and compose your message."
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
@@ -379,11 +379,9 @@ export default function ComposerPage() {
             </CardHeader>
             <CardContent>
               {imagePreview && (
-                <img
-                  src={imagePreview}
-                  alt="Preview"
-                  className="mb-4 w-full rounded-lg object-cover"
-                />
+                <div className="relative mb-4 aspect-video w-full overflow-hidden rounded-lg">
+                  <AppImage src={imagePreview} alt="Preview" fill className="object-cover" />
+                </div>
               )}
               <div className="rounded-lg bg-gray-50 p-4">
                 <p className="whitespace-pre-wrap text-sm text-gray-700">

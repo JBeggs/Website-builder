@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { generateId } from '@/lib/utils';
 import type { CalendarEvent, SocialPlatform } from '@/lib/types';
 import { getPlatformColor, getPlatformName } from '@/lib/share';
+import { PageHeader } from '@/components/layout/page-header';
 
 const platforms: SocialPlatform[] = ['whatsapp', 'facebook', 'twitter', 'linkedin', 'instagram', 'youtube'];
 
@@ -98,14 +99,13 @@ export default function CalendarPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Content Calendar</h1>
-          <p className="mt-1 text-gray-600">
-            Plan and schedule your social media posts.
-          </p>
-        </div>
-        <Button onClick={() => setShowEventForm(true)} disabled={!selectedDate}>
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <PageHeader
+          className="mb-0"
+          title="Content Calendar"
+          description="Plan and schedule your social media posts."
+        />
+        <Button onClick={() => setShowEventForm(true)} disabled={!selectedDate} className="shrink-0">
           <Plus className="mr-2 h-4 w-4" />
           Add Event
         </Button>

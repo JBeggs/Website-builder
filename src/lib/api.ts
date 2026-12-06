@@ -8,6 +8,7 @@ import type {
   Category,
   Media,
 } from './types';
+import { notifyAuthSessionExpired } from './auth-events';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://3pillars.pythonanywhere.com/api';
 
@@ -97,9 +98,7 @@ async function fetchApi<T>(
         return retryResponse.json() as Promise<T>;
       } catch {
         clearTokens();
-        if (typeof window !== 'undefined') {
-          window.location.href = '/login';
-        }
+        notifyAuthSessionExpired();
         throw new ApiError('Session expired', 401);
       }
     }
@@ -214,9 +213,6 @@ export const auth = {
 
   logout(): void {
     clearTokens();
-    if (typeof window !== 'undefined') {
-      window.location.href = '/login';
-    }
   },
 
   isAuthenticated(): boolean {

@@ -1,7 +1,9 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { auth, companies } from './api';
+import { AUTH_SESSION_EXPIRED_EVENT } from './auth-events';
 import type { User, Company, Profile, LoginResponse, RegisterData, RegisterResponse } from './types';
 
 interface AuthContextValue {
@@ -20,6 +22,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
@@ -54,6 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     initAuth();
   }, [refreshCompany]);
 
+  useEffect(() => {
+    const onSessionExpired = () => {
+      setUser(null);
+      setProfile(null);
+      setCompany(null);
+      router.push('/login');
+    };
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, [router]);
+
   const login = async (email: string, password: string): Promise<LoginResponse> => {
     const response = await auth.login(email, password);
     setUser(response.user);
@@ -75,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
     setCompany(null);
     auth.logout();
+    router.push('/login');
   };
 
   return (

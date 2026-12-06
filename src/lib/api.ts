@@ -2,13 +2,13 @@ import type {
   AuthTokens,
   LoginResponse,
   RegisterData,
+  RegisterResponse,
   Company,
   Product,
   Category,
   Media,
-  User,
-  Profile,
 } from './types';
+import { notifyAuthSessionExpired } from './auth-events';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://3pillars.pythonanywhere.com/api';
 
@@ -98,17 +98,19 @@ async function fetchApi<T>(
         return retryResponse.json() as Promise<T>;
       } catch {
         clearTokens();
-        if (typeof window !== 'undefined') {
-          window.location.href = '/login';
-        }
+        notifyAuthSessionExpired();
         throw new ApiError('Session expired', 401);
       }
     }
   }
 
   if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new ApiError(data.detail || 'Request failed', response.status, data);
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    const message =
+      (typeof data.error === 'string' ? data.error : null) ||
+      (typeof data.detail === 'string' ? data.detail : null) ||
+      'Request failed';
+    throw new ApiError(message, response.status, data);
   }
 
   if (response.status === 204) {
@@ -149,16 +151,34 @@ export const auth = {
     return response;
   },
 
-  async register(data: RegisterData): Promise<LoginResponse> {
-    const response = await fetchApi<LoginResponse>(
+  async register(data: RegisterData): Promise<RegisterResponse> {
+    const username = data.email
+      .split('@')[0]
+      .replace(/[^a-zA-Z0-9_]/g, '_')
+      .slice(0, 120);
+    const payload = {
+      username: username || `user_${Date.now()}`,
+      email: data.email,
+      password: data.password,
+      password_confirm: data.password2,
+      first_name: data.first_name || '',
+      last_name: data.last_name || '',
+      company_name: data.company_name,
+      company_email: data.company_email || data.email,
+    };
+
+    const response = await fetchApi<RegisterResponse>(
       '/auth/register/',
       {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       },
       false
     );
-    storeTokens({ access: response.access, refresh: response.refresh });
+
+    if (response.access && response.refresh) {
+      storeTokens({ access: response.access, refresh: response.refresh });
+    }
     if (response.company?.id) {
       storeCompanyId(response.company.id);
     }
@@ -193,9 +213,6 @@ export const auth = {
 
   logout(): void {
     clearTokens();
-    if (typeof window !== 'undefined') {
-      window.location.href = '/login';
-    }
   },
 
   isAuthenticated(): boolean {

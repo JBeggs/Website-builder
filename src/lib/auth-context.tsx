@@ -1,8 +1,10 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { auth, companies } from './api';
-import type { User, Company, Profile, LoginResponse, RegisterData } from './types';
+import { AUTH_SESSION_EXPIRED_EVENT } from './auth-events';
+import type { User, Company, Profile, LoginResponse, RegisterData, RegisterResponse } from './types';
 
 interface AuthContextValue {
   user: User | null;
@@ -11,7 +13,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<LoginResponse>;
-  register: (data: RegisterData) => Promise<LoginResponse>;
+  register: (data: RegisterData) => Promise<RegisterResponse>;
   logout: () => void;
   refreshCompany: () => Promise<void>;
   setCompany: (company: Company) => void;
@@ -20,6 +22,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [company, setCompany] = useState<Company | null>(null);
@@ -54,6 +57,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     initAuth();
   }, [refreshCompany]);
 
+  useEffect(() => {
+    const onSessionExpired = () => {
+      setUser(null);
+      setProfile(null);
+      setCompany(null);
+      router.push('/login');
+    };
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, onSessionExpired);
+  }, [router]);
+
   const login = async (email: string, password: string): Promise<LoginResponse> => {
     const response = await auth.login(email, password);
     setUser(response.user);
@@ -62,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return response;
   };
 
-  const register = async (data: RegisterData): Promise<LoginResponse> => {
+  const register = async (data: RegisterData): Promise<RegisterResponse> => {
     const response = await auth.register(data);
     setUser(response.user);
     if (response.profile) setProfile(response.profile);
@@ -75,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null);
     setCompany(null);
     auth.logout();
+    router.push('/login');
   };
 
   return (

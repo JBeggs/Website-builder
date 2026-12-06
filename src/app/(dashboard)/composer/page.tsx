@@ -2,15 +2,11 @@
 
 import { useState, useCallback } from 'react';
 import {
-  Share2,
-  Image as ImageIcon,
-  Link2,
   Send,
   Copy,
   Download,
   ExternalLink,
   Check,
-  X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
@@ -20,7 +16,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileUpload } from '@/components/ui/file-upload';
 import { cn } from '@/lib/utils';
 import {
-  buildWhatsAppShareUrl,
   buildFacebookShareUrl,
   buildTwitterShareUrl,
   buildLinkedInShareUrl,
@@ -33,6 +28,8 @@ import {
   supportsDirectShare,
 } from '@/lib/share';
 import type { SocialPlatform } from '@/lib/types';
+import { PageHeader } from '@/components/layout/page-header';
+import { AppImage } from '@/components/ui/app-image';
 
 const platforms: { id: SocialPlatform; icon: React.ReactNode }[] = [
   {
@@ -90,7 +87,6 @@ export default function ComposerPage() {
   const [content, setContent] = useState('');
   const [link, setLink] = useState('');
   const [selectedPlatforms, setSelectedPlatforms] = useState<Set<SocialPlatform>>(new Set());
-  const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [shareStatus, setShareStatus] = useState<Record<SocialPlatform, 'idle' | 'sharing' | 'done' | 'error'>>({
@@ -115,12 +111,10 @@ export default function ComposerPage() {
   };
 
   const handleImageSelect = useCallback((file: File) => {
-    setImageFile(file);
     setImagePreview(URL.createObjectURL(file));
   }, []);
 
   const handleImageRemove = useCallback(() => {
-    setImageFile(null);
     setImagePreview(null);
   }, []);
 
@@ -218,12 +212,10 @@ export default function ComposerPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Compose Post</h1>
-        <p className="mt-1 text-gray-600">
-          Create once, share everywhere. Select platforms and compose your message.
-        </p>
-      </div>
+      <PageHeader
+        title="Compose Post"
+        description="Create once, share everywhere. Select platforms and compose your message."
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
@@ -387,11 +379,9 @@ export default function ComposerPage() {
             </CardHeader>
             <CardContent>
               {imagePreview && (
-                <img
-                  src={imagePreview}
-                  alt="Preview"
-                  className="mb-4 w-full rounded-lg object-cover"
-                />
+                <div className="relative mb-4 aspect-video w-full overflow-hidden rounded-lg">
+                  <AppImage src={imagePreview} alt="Preview" fill className="object-cover" />
+                </div>
               )}
               <div className="rounded-lg bg-gray-50 p-4">
                 <p className="whitespace-pre-wrap text-sm text-gray-700">

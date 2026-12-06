@@ -29,8 +29,11 @@ export default function LoginPage() {
       router.push('/dashboard');
     } catch (err) {
       if (err instanceof ApiError) {
+        const data = err.data as { code?: string } | undefined;
         if (err.status === 401) {
           setError('Invalid email or password');
+        } else if (err.status === 403 && data?.code === 'email_not_verified') {
+          setError('Please verify your email before signing in. Check your inbox for the verification link.');
         } else {
           setError(err.message || 'Login failed. Please try again.');
         }

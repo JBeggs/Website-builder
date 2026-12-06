@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { ExternalLink, Package, ShoppingCart, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { products as productsApi, categories as categoriesApi } from '@/lib/api';
@@ -9,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { formatCurrency } from '@/lib/utils';
 import type { Product, Category } from '@/lib/types';
+import { AppImage } from '@/components/ui/app-image';
 
 const layoutStyles = {
   modern: {
@@ -34,6 +36,7 @@ const layoutStyles = {
 };
 
 export default function PreviewPage() {
+  const router = useRouter();
   const { company } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -78,9 +81,11 @@ export default function PreviewPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               {company?.logo_url ? (
-                <img
+                <AppImage
                   src={company.logo_url}
                   alt={company.name}
+                  width={48}
+                  height={48}
                   className="h-12 w-12 rounded-lg object-cover"
                 />
               ) : (
@@ -178,12 +183,19 @@ export default function PreviewPage() {
           <div className={cn('grid gap-6', styles.grid)}>
             {filteredProducts.map((product) => (
               <Card key={product.id} className={cn('overflow-hidden', styles.card)}>
-                <div className="relative aspect-square">
-                  <img
-                    src={product.image || '/placeholder-product.png'}
-                    alt={product.name}
-                    className={cn('h-full w-full object-cover', styles.image)}
-                  />
+                <div className="relative aspect-square bg-gray-100">
+                  {product.image ? (
+                    <AppImage
+                      src={product.image}
+                      alt={product.name}
+                      fill
+                      className={cn('object-cover', styles.image)}
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center">
+                      <Package className="h-12 w-12 text-gray-300" />
+                    </div>
+                  )}
                   {product.compare_at_price && (
                     <span
                       className="absolute left-3 top-3 rounded-full px-2 py-1 text-xs font-medium text-white"
@@ -225,7 +237,7 @@ export default function PreviewPage() {
             <p className="mt-1 text-gray-500">
               Add products from the wizard to see them here.
             </p>
-            <Button className="mt-4" onClick={() => window.location.href = '/wizard'}>
+            <Button className="mt-4" onClick={() => router.push('/wizard')}>
               Go to Wizard
             </Button>
           </div>

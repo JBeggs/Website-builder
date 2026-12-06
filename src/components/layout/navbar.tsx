@@ -16,6 +16,7 @@ import {
 import { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { cn } from '@/lib/utils';
+import { AppImage } from '@/components/ui/app-image';
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -69,9 +70,11 @@ export function Navbar() {
             {company && (
               <div className="hidden items-center gap-2 md:flex">
                 {company.logo_url ? (
-                  <img
+                  <AppImage
                     src={company.logo_url}
                     alt={company.name}
+                    width={32}
+                    height={32}
                     className="h-8 w-8 rounded-full object-cover"
                   />
                 ) : (

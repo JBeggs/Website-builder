@@ -67,6 +67,18 @@ A combined website builder wizard and social posting tool, designed for easy onl
 
 6. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
+### QA capture script (optional)
+
+With the dev server running on port 3000:
+
+```bash
+npm install -D playwright
+npx playwright install chromium
+node scripts/capture-and-test.mjs
+```
+
+This hits the production API smoke tests and saves desktop/mobile screenshots under `/opt/cursor/artifacts` when run in Cloud Agent.
+
 ### Building for Production
 
 ```bash
@@ -178,8 +190,14 @@ The following endpoints/models would enhance this app but are not yet in the bac
        # Check for posts due and publish via connectors
    ```
 
+### Auth notes (production backend)
+
+- **Register** expects `username`, `password_confirm`, and `company_email` (the app maps these from the signup form).
+- Successful registration may return **no JWT** until email is verified; login then returns `403` with `code: email_not_verified`.
+- New accounts may also be **`pending_approval`** depending on backend settings.
+
 ### Current Features (Working)
-- ✅ User signup/login
+- ✅ User signup/login (signup succeeds against API; sign-in after email verification)
 - ✅ Company profile management
 - ✅ Logo upload
 - ✅ Brand color selection

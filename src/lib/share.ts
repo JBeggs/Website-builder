@@ -122,7 +122,7 @@ export function getPlatformShareUrl(
   platform: SocialPlatform,
   options: { text: string; url?: string; title?: string }
 ): string | null {
-  const { text, url, title } = options;
+  const { text, url } = options;
 
   switch (platform) {
     case 'whatsapp':

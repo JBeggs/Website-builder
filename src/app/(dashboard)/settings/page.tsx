@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ColorPicker } from '@/components/ui/color-picker';
+import { PageHeader } from '@/components/layout/page-header';
 
 export default function SettingsPage() {
   const { company, setCompany } = useAuth();
@@ -47,7 +48,7 @@ export default function SettingsPage() {
       setCompany(updated);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch (err) {
+    } catch {
       setError('Failed to save settings. Please try again.');
     } finally {
       setIsLoading(false);
@@ -56,10 +57,10 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Settings</h1>
-        <p className="mt-1 text-gray-600">Manage your store settings and preferences.</p>
-      </div>
+      <PageHeader
+        title="Settings"
+        description="Manage your store settings, contact details, and branding."
+      />
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {error && (

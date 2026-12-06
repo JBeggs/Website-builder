@@ -120,6 +120,20 @@ export interface RegisterData {
   company_name: string;
   first_name?: string;
   last_name?: string;
+  company_email?: string;
+}
+
+export interface RegisterResponse {
+  message: string;
+  user: User;
+  company: Company;
+  profile?: Profile;
+  account_linked?: boolean;
+  account_created?: boolean;
+  pending_approval?: boolean;
+  email_verification_required?: boolean;
+  access?: string;
+  refresh?: string;
 }
 
 export interface SocialPost {

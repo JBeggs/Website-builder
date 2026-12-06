@@ -1,6 +1,6 @@
 # Publish pipeline
 
-Each company gets `site-{slug}` on GitHub and a matching Vercel project. The builder calls `/api/publish` (managers only).
+Each company gets a GitHub repo named from the **company name** (slugified, no `site-` prefix) and a matching Vercel project. Legacy `site-{slug}` repos are renamed on the next publish. The builder calls `/api/publish` (managers only).
 
 ## Stored metadata
 

@@ -29,6 +29,55 @@ export async function findProjectByName(name: string): Promise<VercelProject | n
   return data.projects.find((p) => p.name === name) ?? null;
 }
 
+export async function renameVercelProject(
+  projectId: string,
+  newName: string
+): Promise<void> {
+  const res = await fetch(`${VERCEL_API}/v9/projects/${projectId}${vercelQuery()}`, {
+    method: 'PATCH',
+    headers: vercelHeaders(),
+    body: JSON.stringify({ name: newName }),
+  });
+  if (!res.ok) {
+    console.warn('Vercel project rename failed:', await res.text());
+  }
+}
+
+export async function ensureProjectForRepo(
+  projectName: string,
+  githubRepoFullName: string,
+  options?: { renameFromProjectName?: string; knownProjectId?: string }
+): Promise<VercelProject> {
+  if (options?.knownProjectId) {
+    const byId = await findProjectById(options.knownProjectId);
+    if (byId) {
+      if (byId.name !== projectName) {
+        await renameVercelProject(byId.id, projectName);
+        return { id: byId.id, name: projectName };
+      }
+      return byId;
+    }
+  }
+
+  if (options?.renameFromProjectName && options.renameFromProjectName !== projectName) {
+    const legacy = await findProjectByName(options.renameFromProjectName);
+    if (legacy) {
+      await renameVercelProject(legacy.id, projectName);
+      return { id: legacy.id, name: projectName };
+    }
+  }
+
+  return createProjectForRepo(projectName, githubRepoFullName);
+}
+
+async function findProjectById(projectId: string): Promise<VercelProject | null> {
+  const res = await fetch(`${VERCEL_API}/v9/projects/${projectId}${vercelQuery()}`, {
+    headers: vercelHeaders(),
+  });
+  if (!res.ok) return null;
+  return res.json() as Promise<VercelProject>;
+}
+
 export async function createProjectForRepo(
   projectName: string,
   githubRepoFullName: string

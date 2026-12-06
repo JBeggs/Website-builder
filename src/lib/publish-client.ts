@@ -1,4 +1,6 @@
 import { getStoredTokens, getStoredCompanyId } from './publish-client-storage';
+import { getStoredPublishRepoName } from './publish-repo-storage';
+import { parseRepoNameFromFullName } from './repo-name';
 import type { PublishJobResult } from './publish-types';
 import type { StoreLayoutId } from './site-config';
 export type PublishStatusResponse = {
@@ -26,16 +28,28 @@ export async function startPublish(params: {
   layout: StoreLayoutId;
   existingPublish?: {
     githubRepo?: string;
+    githubRepoName?: string;
     vercelProjectId?: string;
     liveUrl?: string;
   };
 }): Promise<PublishJobResult> {
+  const companyId = getStoredCompanyId();
+  const storedRepoName = companyId ? getStoredPublishRepoName(companyId) : null;
+  const mergedPublish = {
+    ...params.existingPublish,
+    githubRepoName:
+      params.existingPublish?.githubRepoName ||
+      storedRepoName ||
+      parseRepoNameFromFullName(params.existingPublish?.githubRepo) ||
+      undefined,
+  };
+
   const res = await fetch('/api/publish', {
     method: 'POST',
     headers: publishHeaders(),
     body: JSON.stringify({
       layout: params.layout,
-      existingPublish: params.existingPublish,
+      existingPublish: mergedPublish,
     }),
   });
   const data = await res.json();

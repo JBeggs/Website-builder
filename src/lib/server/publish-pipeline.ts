@@ -1,15 +1,15 @@
 import type { SiteConfig, StoreLayoutId } from '../site-config';
 import { buildSiteConfig } from '../site-config';
+import { fullRepoSlug, isGithubConfigured, mockPublishConfig, publishConfigToRepo } from './github';
 import {
-  companyRepoName,
-  isGithubConfigured,
-  mockPublishConfig,
-  publishConfigToRepo,
-} from './github';
+  applyGithubRepoRename,
+  resolveCompanyGithubRepo,
+} from './github-repo-resolve';
+import { legacySiteSlugRepoName, previewRepoNameForCompany } from '../repo-name';
 import {
   createProductionDeployment,
-  createProjectForRepo,
   deploymentLiveUrl,
+  ensureProjectForRepo,
   isVercelConfigured,
   mockStartDeployment,
   upsertProjectEnv,
@@ -39,6 +39,7 @@ export async function runPublishPipeline(params: {
   layout: StoreLayoutId;
   existingPublish?: {
     githubRepo?: string;
+    githubRepoName?: string;
     vercelProjectId?: string;
     liveUrl?: string;
   };
@@ -66,12 +67,14 @@ export async function runPublishPipeline(params: {
   };
 
   const mock = !isGithubConfigured() || !isVercelConfigured();
-  const repoName = companyRepoName(params.company.slug);
-  const projectName = repoName;
+  const owner = GITHUB_OWNER();
+  let repoName = previewRepoNameForCompany(params.company);
+  const projectName = () => repoName;
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || 'https://3pillars.pythonanywhere.com/api';
 
-  let repoFullName = params.existingPublish?.githubRepo || `${GITHUB_OWNER()}/${repoName}`;
+  let repoFullName = params.existingPublish?.githubRepo || `${owner}/${repoName}`;
+  let renameFromProject: string | null = null;
   let branch = 'main';
   let defaultBranch = 'main';
   let commitSha = '';
@@ -96,7 +99,7 @@ export async function runPublishPipeline(params: {
 
     setStep('vercel_project', 'running');
     vercelProjectId = 'prj_mock';
-    setStep('vercel_project', 'done', projectName);
+    setStep('vercel_project', 'done', projectName());
     setStep('vercel_env', 'done', 'NEXT_PUBLIC_* (mock)');
     setStep('deploy', 'running');
     const mockDep = mockStartDeployment();
@@ -107,21 +110,38 @@ export async function runPublishPipeline(params: {
 
     return {
       mock: true,
+      githubRepoName: repoName,
       repoFullName,
       branch,
       commitSha,
       vercelProjectId,
-      vercelProjectName: projectName,
+      vercelProjectName: projectName(),
       deploymentId,
       liveUrl,
       steps,
     };
   }
 
-  setStep('repo', 'running');
+  const resolved = await resolveCompanyGithubRepo(owner, params.company, {
+    githubRepo: params.existingPublish?.githubRepo,
+    githubRepoName: params.existingPublish?.githubRepoName,
+  });
+  repoName = resolved.repoName;
+  repoFullName = fullRepoSlug(owner, repoName);
+  renameFromProject = resolved.renameFrom;
+
+  setStep('repo', 'running', repoFullName);
+  if (resolved.renameFrom) {
+    setStep('repo', 'running', `Renaming ${resolved.renameFrom} → ${repoName}`);
+    await applyGithubRepoRename(owner, resolved.renameFrom, repoName);
+    setStep('repo', 'running', repoFullName);
+  }
+
   const publishMeta = {
     githubRepo: repoFullName,
+    githubRepoName: repoName,
     vercelProjectId: vercelProjectId || undefined,
+    vercelProjectName: repoName,
     liveUrl: liveUrl || undefined,
   };
   const config: SiteConfig = buildSiteConfig(companyRecord, params.layout, publishMeta);
@@ -165,7 +185,12 @@ export async function runPublishPipeline(params: {
   }
 
   setStep('vercel_project', 'running');
-  const project = await createProjectForRepo(projectName, repoFullName);
+  const legacyProjectName = renameFromProject || legacySiteSlugRepoName(params.company.slug);
+  const project = await ensureProjectForRepo(repoName, repoFullName, {
+    renameFromProjectName:
+      legacyProjectName !== repoName ? legacyProjectName : undefined,
+    knownProjectId: vercelProjectId || undefined,
+  });
   vercelProjectId = project.id;
   setStep('vercel_project', 'done', project.name);
 
@@ -181,12 +206,12 @@ export async function runPublishPipeline(params: {
 
   setStep('deploy', 'running');
   const deployment = await createProductionDeployment(
-    projectName,
+    repoName,
     repoFullName,
     defaultBranch
   );
   deploymentId = deployment.id;
-  liveUrl = deploymentLiveUrl(deployment, projectName);
+  liveUrl = deploymentLiveUrl(deployment, repoName);
   setStep('deploy', 'done', deploymentId);
 
   setStep('live', 'running');
@@ -195,11 +220,12 @@ export async function runPublishPipeline(params: {
 
   return {
     mock: false,
+    githubRepoName: repoName,
     repoFullName,
     branch,
     commitSha,
     vercelProjectId,
-    vercelProjectName: projectName,
+    vercelProjectName: repoName,
     deploymentId,
     liveUrl,
     steps,

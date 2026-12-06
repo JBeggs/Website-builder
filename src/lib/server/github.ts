@@ -36,11 +36,6 @@ export function isGithubConfigured(): boolean {
   return Boolean(process.env.GITHUB_TOKEN && process.env.GITHUB_OWNER);
 }
 
-export function companyRepoName(slug: string): string {
-  const safe = slug.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-');
-  return `site-${safe}`;
-}
-
 export function fullRepoSlug(owner: string, repoName: string): string {
   return `${owner}/${repoName}`;
 }
@@ -66,6 +61,17 @@ async function githubJson<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+export async function renameRepository(
+  owner: string,
+  currentName: string,
+  newName: string
+): Promise<void> {
+  await githubJson(`/repos/${owner}/${currentName}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name: newName }),
+  });
 }
 
 export async function repoExists(owner: string, repoName: string): Promise<boolean> {
@@ -288,7 +294,7 @@ export async function createRepoFromTemplate(
   return fullRepoSlug(owner, repoName);
 }
 
-type ContentFile = { sha?: string; content?: string };
+type ContentFile = { sha?: string; content?: string; encoding?: string };
 
 export async function getFile(
   owner: string,
@@ -395,7 +401,7 @@ export async function mockPublishConfig(): Promise<{
   return {
     branch: 'main',
     commitSha: 'mock-commit-sha',
-    repoFullName: 'JBeggs/site-demo-mock',
+    repoFullName: 'JBeggs/everloom-demo',
     defaultBranch: 'main',
   };
 }

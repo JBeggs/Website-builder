@@ -9,6 +9,8 @@ import type { PublishJobResult, PublishStep } from '@/lib/publish-types';
 import type { StoreLayoutId } from '@/lib/site-config';
 import { layoutStorageKey } from '@/lib/site-config';
 import type { Company } from '@/lib/types';
+import { previewRepoNameForCompany } from '@/lib/repo-name';
+import { getStoredPublishRepoName, storePublishRepoName } from '@/lib/publish-repo-storage';
 import { cn } from '@/lib/utils';
 
 interface PublishPanelProps {
@@ -24,7 +26,12 @@ export function PublishPanel({ company, canManage, compact, onPublished }: Publi
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [liveUrl, setLiveUrl] = useState(company.website || '');
+  const [githubRepoName, setGithubRepoName] = useState(
+    () => getStoredPublishRepoName(company.id) || previewRepoNameForCompany(company)
+  );
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const githubOwner =
+    (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_GITHUB_OWNER) || 'JBeggs';
 
   const layout =
     (typeof window !== 'undefined'
@@ -93,6 +100,8 @@ export function PublishPanel({ company, canManage, compact, onPublished }: Publi
           : undefined,
       });
       setJob(result);
+      setGithubRepoName(result.githubRepoName);
+      storePublishRepoName(company.id, result.githubRepoName);
       setPollingSteps(result.steps);
       if (!result.mock && result.liveUrl) {
         setLiveUrl(result.liveUrl);
@@ -118,6 +127,9 @@ export function PublishPanel({ company, canManage, compact, onPublished }: Publi
           </CardTitle>
           <p className="mt-1 text-sm text-gray-600">
             Creates a dedicated GitHub repo and Vercel project for {company.name}.
+          </p>
+          <p className="mt-2 font-mono text-xs text-gray-500">
+            GitHub repo: {githubOwner}/{githubRepoName}
           </p>
         </div>
         {!compact && liveUrl && (

@@ -30,4 +30,17 @@ const nested = listDirectChildren('src', ['src/app/page.tsx', 'src/lib/a.ts']);
 assert.deepEqual(nested.files, []);
 assert.deepEqual(nested.dirs, ['app', 'lib']);
 
+function slugifyRepoName(input, maxLen = 90) {
+  let s = input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-+/g, '-');
+  if (s.length > maxLen) s = s.slice(0, maxLen).replace(/-+$/, '');
+  return s;
+}
+
+assert.equal(slugifyRepoName('Test Company 1!'), 'test-company-1');
+assert.equal(slugifyRepoName(''), '');
+
 console.log('github-publish-check: ok');

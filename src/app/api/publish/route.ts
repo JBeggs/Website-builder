@@ -12,6 +12,7 @@ export async function POST(request: Request) {
       layout?: StoreLayoutId;
       existingPublish?: {
         githubRepo?: string;
+        githubRepoName?: string;
         vercelProjectId?: string;
         liveUrl?: string;
       };

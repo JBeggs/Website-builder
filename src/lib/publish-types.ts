@@ -20,6 +20,7 @@ export type PublishStep = {
 
 export type PublishJobResult = {
   mock: boolean;
+  githubRepoName: string;
   repoFullName: string;
   branch: string;
   commitSha: string;

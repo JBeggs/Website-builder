@@ -9,7 +9,9 @@ export interface SiteConfigContact {
 
 export interface SiteConfigPublishMeta {
   githubRepo?: string;
+  githubRepoName?: string;
   vercelProjectId?: string;
+  vercelProjectName?: string;
   liveUrl?: string;
 }
 

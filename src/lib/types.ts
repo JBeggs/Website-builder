@@ -109,16 +109,42 @@ export interface Product {
   price: string;
   compare_at_price?: string;
   image: string;
+  image_thumbnail?: string;
   images?: string[];
-  category: Category;
+  /** UUID on write; expanded object on read */
+  category: Category | string;
+  category_name?: string;
+  category_slug?: string;
+  currency?: string;
   tags?: string[];
   in_stock: boolean;
-  stock_quantity?: number;
+  stock_quantity?: number | null;
+  track_inventory?: boolean;
   sku?: string;
   status: 'active' | 'draft' | 'archived';
   featured: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProductCreatePayload {
+  name: string;
+  description: string;
+  price: string;
+  image: string;
+  category: string;
+  status?: 'active' | 'draft';
+  in_stock?: boolean;
+  stock_quantity?: number | null;
+  track_inventory?: boolean;
+  sku?: string;
+  short_description?: string;
+}
+
+export interface ProductImageUpload {
+  id: string;
+  url: string;
+  thumbnail_url?: string;
 }
 
 export interface Category {

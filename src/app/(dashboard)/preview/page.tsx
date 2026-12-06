@@ -64,8 +64,15 @@ export default function PreviewPage() {
     loadData();
   }, []);
 
+  const productCategoryId = (p: Product) =>
+    typeof p.category === 'string' ? p.category : p.category?.id;
+
+  const productCategoryLabel = (p: Product) =>
+    p.category_name ||
+    (typeof p.category === 'object' ? p.category?.name : undefined);
+
   const filteredProducts = selectedCategory
-    ? products.filter((p) => p.category?.id === selectedCategory)
+    ? products.filter((p) => productCategoryId(p) === selectedCategory)
     : products;
 
   const styles = layoutStyles[layout];
@@ -206,7 +213,7 @@ export default function PreviewPage() {
                   )}
                 </div>
                 <CardContent className="p-4">
-                  <p className="text-xs text-gray-500">{product.category?.name}</p>
+                  <p className="text-xs text-gray-500">{productCategoryLabel(product)}</p>
                   <h3 className="mt-1 font-semibold text-gray-900">{product.name}</h3>
                   <div className="mt-2 flex items-center gap-2">
                     <span className="text-lg font-bold" style={{ color: brandColor }}>

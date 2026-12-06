@@ -7,6 +7,7 @@ import {
   Wand2,
   Share2,
   Calendar,
+  Package,
   Store,
   Settings,
   LogOut,
@@ -21,6 +22,7 @@ import { AppImage } from '@/components/ui/app-image';
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/wizard', label: 'Website Builder', icon: Wand2 },
+  { href: '/products', label: 'Products', icon: Package },
   { href: '/composer', label: 'Post Composer', icon: Share2 },
   { href: '/calendar', label: 'Content Calendar', icon: Calendar },
   { href: '/preview', label: 'Store Preview', icon: Store },

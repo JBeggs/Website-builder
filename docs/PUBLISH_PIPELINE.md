@@ -15,6 +15,11 @@ Each company gets a GitHub repo `{company-slug}{SITE_REPO_SUFFIX}` (default `eve
 
 Mark **`JBeggs/Website-builder`** as a GitHub template repository so `generate` works. If generate is still copying, publish waits (~60s). Empty repos (e.g. after a failed run) are **seeded automatically** from the template via the Git Data API on retry.
 
+## Vercel
+
+- Set `VERCEL_TOKEN` on the builder deployment. If `VERCEL_TEAM_ID` is omitted, publish auto-selects a team via `GET /v2/user` / `GET /v2/teams`.
+- Use **Check connection** in Settings (publish panel) or `GET /api/publish/diagnose?repoName=…` (managers only) to verify team scope and GitHub app access.
+
 ## Auth
 
 Publish routes verify the caller with `GET /v1/companies/me/` (company id must match `X-Company-Id`) and a `PATCH /v1/companies/{id}/` probe — same rules as `user_may_manage_company` on the backend. Expired tokens return 401.

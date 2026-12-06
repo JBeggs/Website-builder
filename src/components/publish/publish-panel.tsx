@@ -4,7 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Loader2, Rocket, ExternalLink, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { pollPublishStatus, startPublish } from '@/lib/publish-client';
+import {
+  fetchPublishDiagnose,
+  pollPublishStatus,
+  startPublish,
+  type VercelDiagnoseReport,
+} from '@/lib/publish-client';
 import type { PublishJobResult, PublishStep } from '@/lib/publish-types';
 import type { StoreLayoutId } from '@/lib/site-config';
 import { layoutStorageKey } from '@/lib/site-config';
@@ -29,6 +34,8 @@ export function PublishPanel({ company, canManage, compact, onPublished }: Publi
   const [githubRepoName, setGithubRepoName] = useState(
     () => getStoredPublishRepoName(company.id) || previewRepoNameForCompany(company)
   );
+  const [diagnose, setDiagnose] = useState<VercelDiagnoseReport | null>(null);
+  const [diagnoseLoading, setDiagnoseLoading] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const githubOwner =
     (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_GITHUB_OWNER) || 'JBeggs';
@@ -85,6 +92,23 @@ export function PublishPanel({ company, canManage, compact, onPublished }: Publi
         // keep polling
       }
     }, 1500);
+  };
+
+  const handleDiagnose = async () => {
+    if (!canManage) return;
+    setDiagnoseLoading(true);
+    setError(null);
+    try {
+      const report = await fetchPublishDiagnose(githubRepoName);
+      setDiagnose(report);
+      if (!report.ok && report.recommendations[0]) {
+        setError(report.recommendations[0]);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Connection check failed');
+    } finally {
+      setDiagnoseLoading(false);
+    }
   };
 
   const handlePublish = async () => {
@@ -157,6 +181,31 @@ export function PublishPanel({ company, canManage, compact, onPublished }: Publi
           </div>
         )}
 
+        {diagnose && (
+          <div
+            className={cn(
+              'rounded-lg border px-3 py-3 text-sm',
+              diagnose.ok
+                ? 'border-green-200 bg-green-50 text-green-950'
+                : 'border-amber-200 bg-amber-50 text-amber-950'
+            )}
+          >
+            <p className="font-medium">{diagnose.summary}</p>
+            <p className="mt-1 text-xs opacity-90">
+              Vercel user: {diagnose.user.username || diagnose.user.email || 'unknown'} · team:{' '}
+              {diagnose.team.chosenSlug || diagnose.team.chosenId || 'personal'} (
+              {diagnose.team.source})
+            </p>
+            {diagnose.recommendations.length > 0 && (
+              <ul className="mt-2 list-inside list-disc text-xs">
+                {diagnose.recommendations.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         {steps && (
           <ol className="space-y-2">
             {steps.map((step) => (
@@ -178,7 +227,17 @@ export function PublishPanel({ company, canManage, compact, onPublished }: Publi
           </ol>
         )}
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleDiagnose}
+            disabled={!canManage || diagnoseLoading || isPublishing}
+            isLoading={diagnoseLoading}
+            className="w-full sm:w-auto"
+          >
+            Check connection
+          </Button>
           <Button
             onClick={handlePublish}
             disabled={!canManage || isPublishing}

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "check:publish-auth": "node scripts/publish-auth-check.mjs",
-    "check:github-publish": "node scripts/github-publish-check.mjs"
+    "check:github-publish": "node scripts/github-publish-check.mjs",
+    "check:vercel-context": "node scripts/vercel-context-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.0",

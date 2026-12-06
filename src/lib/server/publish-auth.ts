@@ -1,4 +1,8 @@
-import { userCanManageCompany } from '../company-permissions';
+import {
+  companyMeMatchesRequest,
+  patchProbeIndicatesManagePermission,
+  unwrapApiData,
+} from './publish-auth-logic';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://3pillars.pythonanywhere.com/api';
 
@@ -10,16 +14,41 @@ export class PublishAuthError extends Error {
   }
 }
 
-type CompanyMe = {
+export type PublishCompany = {
   id: string;
   slug: string;
-  is_owner?: boolean;
+  name: string;
+  email: string;
+  phone?: string;
+  description?: string;
+  brand_color?: string;
+  logo_url?: string;
+  address_street?: string;
+  address_city?: string;
+  address_country?: string;
 };
+
+async function backendFetch(
+  accessToken: string,
+  companyId: string,
+  path: string,
+  init?: RequestInit
+): Promise<Response> {
+  return fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Company-Id': companyId,
+      'Content-Type': 'application/json',
+      ...(init?.headers as Record<string, string>),
+    },
+  });
+}
 
 export async function assertCanPublish(request: Request): Promise<{
   companyId: string;
   accessToken: string;
-  company: CompanyMe;
+  company: PublishCompany;
 }> {
   const authorization = request.headers.get('authorization');
   const companyId = request.headers.get('x-company-id');
@@ -28,27 +57,34 @@ export async function assertCanPublish(request: Request): Promise<{
   }
   const accessToken = authorization.slice('Bearer '.length);
 
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${accessToken}`,
-    'X-Company-Id': companyId,
-    'Content-Type': 'application/json',
-  };
-
-  const companyRes = await fetch(`${API_BASE_URL}/v1/companies/me/`, { headers });
-  if (!companyRes.ok) {
+  const meRes = await backendFetch(accessToken, companyId, '/v1/companies/me/');
+  if (meRes.status === 401) {
+    throw new PublishAuthError('Session expired', 401);
+  }
+  if (!meRes.ok) {
     throw new PublishAuthError('Could not verify company access', 403);
   }
-  const company = (await companyRes.json()) as CompanyMe;
-  if (company.id !== companyId) {
-    throw new PublishAuthError('Company mismatch', 403);
+
+  const company = unwrapApiData<PublishCompany>(await meRes.json());
+  if (!company?.id || !companyMeMatchesRequest(company.id, companyId)) {
+    throw new PublishAuthError(
+      'Requested company does not match your authenticated company context',
+      403
+    );
   }
 
-  const roleHeader = request.headers.get('x-profile-role');
-  const profileRole: string | null = roleHeader;
-
-  const isOwner = Boolean(company.is_owner);
-  if (!userCanManageCompany(isOwner, profileRole)) {
-    throw new PublishAuthError('Only business owners and admins can publish', 403);
+  const probeRes = await backendFetch(accessToken, companyId, `/v1/companies/${companyId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({}),
+  });
+  if (probeRes.status === 401) {
+    throw new PublishAuthError('Session expired', 401);
+  }
+  if (!patchProbeIndicatesManagePermission(probeRes.status)) {
+    throw new PublishAuthError(
+      'Only business owners, company admins, and platform staff can publish',
+      403
+    );
   }
 
   return { companyId, accessToken, company };
@@ -59,14 +95,8 @@ export async function patchCompanyWebsite(
   companyId: string,
   website: string
 ): Promise<void> {
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${accessToken}`,
-    'X-Company-Id': companyId,
-    'Content-Type': 'application/json',
-  };
-  const res = await fetch(`${API_BASE_URL}/v1/companies/${companyId}/`, {
+  const res = await backendFetch(accessToken, companyId, `/v1/companies/${companyId}/`, {
     method: 'PATCH',
-    headers,
     body: JSON.stringify({ website }),
   });
   if (!res.ok) {

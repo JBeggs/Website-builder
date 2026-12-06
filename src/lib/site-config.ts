@@ -1,6 +1,4 @@
 import rawDefault from '../../site-config.json';
-import type { Company } from './types';
-
 export type StoreLayoutId = 'modern' | 'classic' | 'minimal' | 'bold';
 
 export interface SiteConfigContact {

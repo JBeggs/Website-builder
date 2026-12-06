@@ -15,6 +15,6 @@ Each company gets `site-{slug}` on GitHub and a matching Vercel project. The bui
 
 Mark **`JBeggs/Website-builder`** as a GitHub template repository so `generate` works.
 
-## Auth note
+## Auth
 
-Publish routes accept `X-Profile-Role` from the builder session. Prefer a backend endpoint that returns role for the bearer token when available.
+Publish routes verify the caller with `GET /v1/companies/me/` (company id must match `X-Company-Id`) and a `PATCH /v1/companies/{id}/` probe — same rules as `user_may_manage_company` on the backend. Expired tokens return 401.

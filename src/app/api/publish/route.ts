@@ -6,7 +6,7 @@ export const maxDuration = 120;
 
 export async function POST(request: Request) {
   try {
-    const { accessToken, companyId } = await assertCanPublish(request);
+    const { accessToken, companyId, company } = await assertCanPublish(request);
     const body = (await request.json()) as {
       layout?: StoreLayoutId;
       existingPublish?: {
@@ -15,21 +15,6 @@ export async function POST(request: Request) {
         liveUrl?: string;
       };
     };
-
-    const headers = {
-      Authorization: `Bearer ${accessToken}`,
-      'X-Company-Id': companyId,
-    };
-    const companyRes = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'https://3pillars.pythonanywhere.com/api'}/v1/companies/me/`,
-      { headers }
-    );
-    if (!companyRes.ok) {
-      return NextResponse.json({ error: 'Failed to load company' }, { status: 502 });
-    }
-    const company = (await companyRes.json()) as Parameters<
-      typeof runPublishPipeline
-    >[0]['company'];
 
     const layout = body.layout || 'modern';
     const job = await runPublishPipeline({

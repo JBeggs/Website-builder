@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check:publish-auth": "node scripts/publish-auth-check.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.0",

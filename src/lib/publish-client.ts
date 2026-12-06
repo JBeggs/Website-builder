@@ -1,8 +1,6 @@
 import { getStoredTokens, getStoredCompanyId } from './publish-client-storage';
 import type { PublishJobResult } from './publish-types';
 import type { StoreLayoutId } from './site-config';
-import { getAuthSessionMeta } from './auth-session';
-
 export type PublishStatusResponse = {
   deploymentId: string;
   readyState: string;
@@ -17,16 +15,11 @@ function publishHeaders(): Record<string, string> {
   if (!tokens?.access || !companyId) {
     throw new Error('Sign in and select a company to publish');
   }
-  const meta = getAuthSessionMeta();
-  const headers: Record<string, string> = {
+  return {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${tokens.access}`,
     'X-Company-Id': companyId,
   };
-  if (meta?.profileRole) {
-    headers['X-Profile-Role'] = meta.profileRole;
-  }
-  return headers;
 }
 
 export async function startPublish(params: {

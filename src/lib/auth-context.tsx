@@ -1,0 +1,106 @@
+'use client';
+
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import { auth, companies } from './api';
+import type { User, Company, Profile, LoginResponse, RegisterData } from './types';
+
+interface AuthContextValue {
+  user: User | null;
+  profile: Profile | null;
+  company: Company | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<LoginResponse>;
+  register: (data: RegisterData) => Promise<LoginResponse>;
+  logout: () => void;
+  refreshCompany: () => Promise<void>;
+  setCompany: (company: Company) => void;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [company, setCompany] = useState<Company | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const refreshCompany = useCallback(async () => {
+    try {
+      const currentCompany = await companies.getCurrent();
+      setCompany(currentCompany);
+    } catch {
+      // Company fetch failed, might not have one yet
+    }
+  }, []);
+
+  useEffect(() => {
+    const initAuth = async () => {
+      if (!auth.isAuthenticated()) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        await refreshCompany();
+      } catch {
+        // If token is invalid, clear it
+        auth.logout();
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    initAuth();
+  }, [refreshCompany]);
+
+  const login = async (email: string, password: string): Promise<LoginResponse> => {
+    const response = await auth.login(email, password);
+    setUser(response.user);
+    if (response.profile) setProfile(response.profile);
+    if (response.company) setCompany(response.company);
+    return response;
+  };
+
+  const register = async (data: RegisterData): Promise<LoginResponse> => {
+    const response = await auth.register(data);
+    setUser(response.user);
+    if (response.profile) setProfile(response.profile);
+    if (response.company) setCompany(response.company);
+    return response;
+  };
+
+  const logout = () => {
+    setUser(null);
+    setProfile(null);
+    setCompany(null);
+    auth.logout();
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        profile,
+        company,
+        isAuthenticated: auth.isAuthenticated(),
+        isLoading,
+        login,
+        register,
+        logout,
+        refreshCompany,
+        setCompany,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}

@@ -1,5 +1,6 @@
 export type PublishStepId =
   | 'repo'
+  | 'template_copy'
   | 'branch'
   | 'commit'
   | 'merge'

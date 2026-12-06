@@ -13,7 +13,7 @@ Each company gets `site-{slug}` on GitHub and a matching Vercel project. The bui
 
 ## Template repo
 
-Mark **`JBeggs/Website-builder`** as a GitHub template repository so `generate` works.
+Mark **`JBeggs/Website-builder`** as a GitHub template repository so `generate` works. If generate is still copying, publish waits (~60s). Empty repos (e.g. after a failed run) are **seeded automatically** from the template via the Git Data API on retry.
 
 ## Auth
 

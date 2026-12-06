@@ -47,9 +47,10 @@ export async function runPublishPipeline(params: {
 }): Promise<PublishJobResult> {
   const steps: PublishStep[] = [
     { id: 'repo', label: 'GitHub repository', state: 'pending' },
-    { id: 'branch', label: 'Publish branch', state: 'pending' },
+    { id: 'template_copy', label: 'Copying template', state: 'pending' },
+    { id: 'branch', label: 'Default branch ready', state: 'pending' },
     { id: 'commit', label: 'Site config commit', state: 'pending' },
-    { id: 'merge', label: 'Merge to main', state: 'pending' },
+    { id: 'merge', label: 'Publish to default branch', state: 'pending' },
     { id: 'vercel_project', label: 'Vercel project', state: 'pending' },
     { id: 'vercel_env', label: 'Environment variables', state: 'pending' },
     { id: 'deploy', label: 'Deployment', state: 'pending' },
@@ -72,6 +73,7 @@ export async function runPublishPipeline(params: {
 
   let repoFullName = params.existingPublish?.githubRepo || `${GITHUB_OWNER()}/${repoName}`;
   let branch = 'main';
+  let defaultBranch = 'main';
   let commitSha = '';
   let vercelProjectId = params.existingPublish?.vercelProjectId || '';
   let deploymentId = '';
@@ -84,11 +86,13 @@ export async function runPublishPipeline(params: {
     const gh = await mockPublishConfig();
     repoFullName = gh.repoFullName;
     branch = gh.branch;
+    defaultBranch = gh.defaultBranch;
     commitSha = gh.commitSha;
     setStep('repo', 'done', repoFullName);
+    setStep('template_copy', 'done', 'Template ready');
     setStep('branch', 'done', branch);
     setStep('commit', 'done', commitSha.slice(0, 7));
-    setStep('merge', 'done', 'main');
+    setStep('merge', 'done', branch);
 
     setStep('vercel_project', 'running');
     vercelProjectId = 'prj_mock';
@@ -122,21 +126,41 @@ export async function runPublishPipeline(params: {
   };
   const config: SiteConfig = buildSiteConfig(companyRecord, params.layout, publishMeta);
 
+  setStep('template_copy', 'running');
   try {
     const gh = await publishConfigToRepo({
       owner: GITHUB_OWNER(),
       repoName,
       configJson: JSON.stringify(config, null, 2) + '\n',
+      onProgress: (detail) => {
+        if (detail.toLowerCase().includes('copy') || detail.toLowerCase().includes('waiting')) {
+          setStep('template_copy', 'running', detail);
+        }
+        if (detail.toLowerCase().includes('already exists')) {
+          setStep('repo', 'running', detail);
+        }
+      },
     });
     repoFullName = gh.repoFullName;
     branch = gh.branch;
+    defaultBranch = gh.defaultBranch;
     commitSha = gh.commitSha;
     setStep('repo', 'done', repoFullName);
-    setStep('branch', 'done', branch);
+    setStep(
+      'template_copy',
+      'done',
+      gh.seeded ? 'Seeded empty repo from template' : 'Template copy complete'
+    );
+    setStep('branch', 'done', defaultBranch);
     setStep('commit', 'done', commitSha.slice(0, 7));
-    setStep('merge', 'done', 'main');
+    setStep('merge', 'done', `Committed to ${defaultBranch}`);
   } catch (err) {
-    setStep('repo', 'error', err instanceof Error ? err.message : 'GitHub failed');
+    const message = err instanceof Error ? err.message : 'GitHub failed';
+    if (message.includes('template')) {
+      setStep('repo', 'error', message);
+    } else {
+      setStep('template_copy', 'error', message);
+    }
     throw err;
   }
 
@@ -156,7 +180,11 @@ export async function runPublishPipeline(params: {
   setStep('vercel_env', 'done');
 
   setStep('deploy', 'running');
-  const deployment = await createProductionDeployment(projectName, repoFullName, 'main');
+  const deployment = await createProductionDeployment(
+    projectName,
+    repoFullName,
+    defaultBranch
+  );
   deploymentId = deployment.id;
   liveUrl = deploymentLiveUrl(deployment, projectName);
   setStep('deploy', 'done', deploymentId);

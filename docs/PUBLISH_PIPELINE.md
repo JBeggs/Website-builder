@@ -1,6 +1,6 @@
 # Publish pipeline
 
-Each company gets `site-{slug}` on GitHub and a matching Vercel project. The builder calls `/api/publish` (managers only).
+Each company gets a GitHub repo `{company-slug}{SITE_REPO_SUFFIX}` (default `everloom-website`) and a matching Vercel project. Collisions use `-2`, `-3` after the full name (`everloom-website-2`). Legacy `site-{slug}` and older bare-slug repos are renamed on publish. The builder calls `/api/publish` (managers only).
 
 ## Stored metadata
 
@@ -13,7 +13,12 @@ Each company gets `site-{slug}` on GitHub and a matching Vercel project. The bui
 
 ## Template repo
 
-Mark **`JBeggs/Website-builder`** as a GitHub template repository so `generate` works.
+Mark **`JBeggs/Website-builder`** as a GitHub template repository so `generate` works. If generate is still copying, publish waits (~60s). Empty repos (e.g. after a failed run) are **seeded automatically** from the template via the Git Data API on retry.
+
+## Vercel
+
+- Set `VERCEL_TOKEN` on the builder deployment. If `VERCEL_TEAM_ID` is omitted, publish auto-selects a team via `GET /v2/user` / `GET /v2/teams`.
+- Use **Check connection** in Settings (publish panel) or `GET /api/publish/diagnose?repoName=…` (managers only) to verify team scope and GitHub app access.
 
 ## Auth
 

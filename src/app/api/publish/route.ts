@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { assertCanPublish, PublishAuthError } from '@/lib/server/publish-auth';
 import { runPublishPipeline } from '@/lib/server/publish-pipeline';
+import { GithubTemplateNotConfiguredError } from '@/lib/server/github';
+import { VercelPublishError } from '@/lib/server/vercel-errors';
 import type { StoreLayoutId } from '@/lib/site-config';
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   try {
@@ -11,6 +13,7 @@ export async function POST(request: Request) {
       layout?: StoreLayoutId;
       existingPublish?: {
         githubRepo?: string;
+        githubRepoName?: string;
         vercelProjectId?: string;
         liveUrl?: string;
       };
@@ -29,6 +32,12 @@ export async function POST(request: Request) {
   } catch (err) {
     if (err instanceof PublishAuthError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    if (err instanceof GithubTemplateNotConfiguredError) {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
+    if (err instanceof VercelPublishError) {
+      return NextResponse.json({ error: err.userMessage }, { status: err.status });
     }
     console.error(err);
     return NextResponse.json(

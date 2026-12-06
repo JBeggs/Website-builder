@@ -1,15 +1,15 @@
 import type { SiteConfig, StoreLayoutId } from '../site-config';
 import { buildSiteConfig } from '../site-config';
+import { fullRepoSlug, isGithubConfigured, mockPublishConfig, publishConfigToRepo } from './github';
 import {
-  companyRepoName,
-  isGithubConfigured,
-  mockPublishConfig,
-  publishConfigToRepo,
-} from './github';
+  applyGithubRepoRename,
+  resolveCompanyGithubRepo,
+} from './github-repo-resolve';
+import { legacySiteSlugRepoName, previewRepoNameForCompany } from '../repo-name';
 import {
   createProductionDeployment,
-  createProjectForRepo,
   deploymentLiveUrl,
+  ensureProjectForRepo,
   isVercelConfigured,
   mockStartDeployment,
   upsertProjectEnv,
@@ -39,6 +39,7 @@ export async function runPublishPipeline(params: {
   layout: StoreLayoutId;
   existingPublish?: {
     githubRepo?: string;
+    githubRepoName?: string;
     vercelProjectId?: string;
     liveUrl?: string;
   };
@@ -47,9 +48,10 @@ export async function runPublishPipeline(params: {
 }): Promise<PublishJobResult> {
   const steps: PublishStep[] = [
     { id: 'repo', label: 'GitHub repository', state: 'pending' },
-    { id: 'branch', label: 'Publish branch', state: 'pending' },
+    { id: 'template_copy', label: 'Copying template', state: 'pending' },
+    { id: 'branch', label: 'Default branch ready', state: 'pending' },
     { id: 'commit', label: 'Site config commit', state: 'pending' },
-    { id: 'merge', label: 'Merge to main', state: 'pending' },
+    { id: 'merge', label: 'Publish to default branch', state: 'pending' },
     { id: 'vercel_project', label: 'Vercel project', state: 'pending' },
     { id: 'vercel_env', label: 'Environment variables', state: 'pending' },
     { id: 'deploy', label: 'Deployment', state: 'pending' },
@@ -65,13 +67,16 @@ export async function runPublishPipeline(params: {
   };
 
   const mock = !isGithubConfigured() || !isVercelConfigured();
-  const repoName = companyRepoName(params.company.slug);
-  const projectName = repoName;
+  const owner = GITHUB_OWNER();
+  let repoName = previewRepoNameForCompany(params.company);
+  const projectName = () => repoName;
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || 'https://3pillars.pythonanywhere.com/api';
 
-  let repoFullName = params.existingPublish?.githubRepo || `${GITHUB_OWNER()}/${repoName}`;
+  let repoFullName = params.existingPublish?.githubRepo || `${owner}/${repoName}`;
+  let renameFromProject: string | null = null;
   let branch = 'main';
+  let defaultBranch = 'main';
   let commitSha = '';
   let vercelProjectId = params.existingPublish?.vercelProjectId || '';
   let deploymentId = '';
@@ -84,15 +89,17 @@ export async function runPublishPipeline(params: {
     const gh = await mockPublishConfig();
     repoFullName = gh.repoFullName;
     branch = gh.branch;
+    defaultBranch = gh.defaultBranch;
     commitSha = gh.commitSha;
     setStep('repo', 'done', repoFullName);
+    setStep('template_copy', 'done', 'Template ready');
     setStep('branch', 'done', branch);
     setStep('commit', 'done', commitSha.slice(0, 7));
-    setStep('merge', 'done', 'main');
+    setStep('merge', 'done', branch);
 
     setStep('vercel_project', 'running');
     vercelProjectId = 'prj_mock';
-    setStep('vercel_project', 'done', projectName);
+    setStep('vercel_project', 'done', projectName());
     setStep('vercel_env', 'done', 'NEXT_PUBLIC_* (mock)');
     setStep('deploy', 'running');
     const mockDep = mockStartDeployment();
@@ -103,45 +110,87 @@ export async function runPublishPipeline(params: {
 
     return {
       mock: true,
+      githubRepoName: repoName,
       repoFullName,
       branch,
       commitSha,
       vercelProjectId,
-      vercelProjectName: projectName,
+      vercelProjectName: projectName(),
       deploymentId,
       liveUrl,
       steps,
     };
   }
 
-  setStep('repo', 'running');
+  const resolved = await resolveCompanyGithubRepo(owner, params.company, {
+    githubRepo: params.existingPublish?.githubRepo,
+    githubRepoName: params.existingPublish?.githubRepoName,
+  });
+  repoName = resolved.repoName;
+  repoFullName = fullRepoSlug(owner, repoName);
+  renameFromProject = resolved.renameFrom;
+
+  setStep('repo', 'running', repoFullName);
+  if (resolved.renameFrom) {
+    setStep('repo', 'running', `Renaming ${resolved.renameFrom} → ${repoName}`);
+    await applyGithubRepoRename(owner, resolved.renameFrom, repoName);
+    setStep('repo', 'running', repoFullName);
+  }
+
   const publishMeta = {
     githubRepo: repoFullName,
+    githubRepoName: repoName,
     vercelProjectId: vercelProjectId || undefined,
+    vercelProjectName: repoName,
     liveUrl: liveUrl || undefined,
   };
   const config: SiteConfig = buildSiteConfig(companyRecord, params.layout, publishMeta);
 
+  setStep('template_copy', 'running');
   try {
     const gh = await publishConfigToRepo({
       owner: GITHUB_OWNER(),
       repoName,
       configJson: JSON.stringify(config, null, 2) + '\n',
+      onProgress: (detail) => {
+        if (detail.toLowerCase().includes('copy') || detail.toLowerCase().includes('waiting')) {
+          setStep('template_copy', 'running', detail);
+        }
+        if (detail.toLowerCase().includes('already exists')) {
+          setStep('repo', 'running', detail);
+        }
+      },
     });
     repoFullName = gh.repoFullName;
     branch = gh.branch;
+    defaultBranch = gh.defaultBranch;
     commitSha = gh.commitSha;
     setStep('repo', 'done', repoFullName);
-    setStep('branch', 'done', branch);
+    setStep(
+      'template_copy',
+      'done',
+      gh.seeded ? 'Seeded empty repo from template' : 'Template copy complete'
+    );
+    setStep('branch', 'done', defaultBranch);
     setStep('commit', 'done', commitSha.slice(0, 7));
-    setStep('merge', 'done', 'main');
+    setStep('merge', 'done', `Committed to ${defaultBranch}`);
   } catch (err) {
-    setStep('repo', 'error', err instanceof Error ? err.message : 'GitHub failed');
+    const message = err instanceof Error ? err.message : 'GitHub failed';
+    if (message.includes('template')) {
+      setStep('repo', 'error', message);
+    } else {
+      setStep('template_copy', 'error', message);
+    }
     throw err;
   }
 
   setStep('vercel_project', 'running');
-  const project = await createProjectForRepo(projectName, repoFullName);
+  const legacyProjectName = renameFromProject || legacySiteSlugRepoName(params.company.slug);
+  const project = await ensureProjectForRepo(repoName, repoFullName, {
+    renameFromProjectName:
+      legacyProjectName !== repoName ? legacyProjectName : undefined,
+    knownProjectId: vercelProjectId || undefined,
+  });
   vercelProjectId = project.id;
   setStep('vercel_project', 'done', project.name);
 
@@ -156,9 +205,13 @@ export async function runPublishPipeline(params: {
   setStep('vercel_env', 'done');
 
   setStep('deploy', 'running');
-  const deployment = await createProductionDeployment(projectName, repoFullName, 'main');
+  const deployment = await createProductionDeployment(
+    repoName,
+    repoFullName,
+    defaultBranch
+  );
   deploymentId = deployment.id;
-  liveUrl = deploymentLiveUrl(deployment, projectName);
+  liveUrl = deploymentLiveUrl(deployment, repoName);
   setStep('deploy', 'done', deploymentId);
 
   setStep('live', 'running');
@@ -167,11 +220,12 @@ export async function runPublishPipeline(params: {
 
   return {
     mock: false,
+    githubRepoName: repoName,
     repoFullName,
     branch,
     commitSha,
     vercelProjectId,
-    vercelProjectName: projectName,
+    vercelProjectName: repoName,
     deploymentId,
     liveUrl,
     steps,

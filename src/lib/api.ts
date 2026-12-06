@@ -319,6 +319,15 @@ export const categories = {
   },
 };
 
+/** Matches news.models.Media.MEDIA_TYPE_CHOICES — required by MediaSerializer on POST. */
+function inferMediaType(file: File): Media['media_type'] {
+  const type = file.type.toLowerCase();
+  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('video/')) return 'video';
+  if (type.startsWith('audio/')) return 'audio';
+  return 'document';
+}
+
 export const media = {
   async upload(file: File): Promise<Media> {
     const tokens = getStoredTokens();
@@ -326,7 +335,9 @@ export const media = {
     
     const formData = new FormData();
     formData.append('file', file);
-    
+    // MediaSerializer requires media_type (news/models.py MEDIA_TYPE_CHOICES).
+    formData.append('media_type', inferMediaType(file));
+
     const headers: Record<string, string> = {};
     if (tokens?.access) {
       headers['Authorization'] = `Bearer ${tokens.access}`;
@@ -342,8 +353,19 @@ export const media = {
     });
 
     if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new ApiError(data.detail || 'Upload failed', response.status, data);
+      const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const fieldErrors =
+        data.error && typeof data.error === 'object'
+          ? (data.error as Record<string, unknown>)
+          : data;
+      const firstFieldMessage = Object.values(fieldErrors).find(
+        (v) => Array.isArray(v) && v.length > 0
+      ) as string[] | undefined;
+      const message =
+        (typeof data.detail === 'string' ? data.detail : null) ||
+        (firstFieldMessage ? firstFieldMessage[0] : null) ||
+        'Upload failed';
+      throw new ApiError(message, response.status, data);
     }
 
     return response.json();

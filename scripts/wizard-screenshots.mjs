@@ -4,8 +4,6 @@ import path from 'path';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 const ARTIFACTS = '/opt/cursor/artifacts';
-const API = 'https://3pillars.pythonanywhere.com/api';
-
 const everloom = {
   id: 'c6aa332b-24b6-490a-8fbb-2342a7740426',
   slug: 'everloom',

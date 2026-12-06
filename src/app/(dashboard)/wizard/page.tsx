@@ -72,7 +72,7 @@ const layouts = [
 
 export default function WizardPage() {
   const router = useRouter();
-  const { company, refreshCompany, setCompany } = useAuth();
+  const { company, setCompany } = useAuth();
   const [currentStep, setCurrentStep] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Plus,
   Calendar as CalendarIcon,
-  Share2,
   X,
 } from 'lucide-react';
 import {

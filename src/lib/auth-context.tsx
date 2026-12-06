@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import { auth, companies } from './api';
-import type { User, Company, Profile, LoginResponse, RegisterData } from './types';
+import type { User, Company, Profile, LoginResponse, RegisterData, RegisterResponse } from './types';
 
 interface AuthContextValue {
   user: User | null;
@@ -11,7 +11,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<LoginResponse>;
-  register: (data: RegisterData) => Promise<LoginResponse>;
+  register: (data: RegisterData) => Promise<RegisterResponse>;
   logout: () => void;
   refreshCompany: () => Promise<void>;
   setCompany: (company: Company) => void;
@@ -62,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return response;
   };
 
-  const register = async (data: RegisterData): Promise<LoginResponse> => {
+  const register = async (data: RegisterData): Promise<RegisterResponse> => {
     const response = await auth.register(data);
     setUser(response.user);
     if (response.profile) setProfile(response.profile);

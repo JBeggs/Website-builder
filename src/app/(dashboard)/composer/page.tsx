@@ -2,15 +2,11 @@
 
 import { useState, useCallback } from 'react';
 import {
-  Share2,
-  Image as ImageIcon,
-  Link2,
   Send,
   Copy,
   Download,
   ExternalLink,
   Check,
-  X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
@@ -20,7 +16,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FileUpload } from '@/components/ui/file-upload';
 import { cn } from '@/lib/utils';
 import {
-  buildWhatsAppShareUrl,
   buildFacebookShareUrl,
   buildTwitterShareUrl,
   buildLinkedInShareUrl,
@@ -90,7 +85,6 @@ export default function ComposerPage() {
   const [content, setContent] = useState('');
   const [link, setLink] = useState('');
   const [selectedPlatforms, setSelectedPlatforms] = useState<Set<SocialPlatform>>(new Set());
-  const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [shareStatus, setShareStatus] = useState<Record<SocialPlatform, 'idle' | 'sharing' | 'done' | 'error'>>({
@@ -115,12 +109,10 @@ export default function ComposerPage() {
   };
 
   const handleImageSelect = useCallback((file: File) => {
-    setImageFile(file);
     setImagePreview(URL.createObjectURL(file));
   }, []);
 
   const handleImageRemove = useCallback(() => {
-    setImageFile(null);
     setImagePreview(null);
   }, []);
 

@@ -178,8 +178,14 @@ The following endpoints/models would enhance this app but are not yet in the bac
        # Check for posts due and publish via connectors
    ```
 
+### Auth notes (production backend)
+
+- **Register** expects `username`, `password_confirm`, and `company_email` (the app maps these from the signup form).
+- Successful registration may return **no JWT** until email is verified; login then returns `403` with `code: email_not_verified`.
+- New accounts may also be **`pending_approval`** depending on backend settings.
+
 ### Current Features (Working)
-- ✅ User signup/login
+- ✅ User signup/login (signup succeeds against API; sign-in after email verification)
 - ✅ Company profile management
 - ✅ Logo upload
 - ✅ Brand color selection

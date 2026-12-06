@@ -24,6 +24,7 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -74,14 +75,30 @@ export default function SignupPage() {
     setIsLoading(true);
 
     try {
-      await register(formData);
-      router.push('/wizard');
+      const result = await register(formData);
+      const needsVerification =
+        result.email_verification_required || result.pending_approval;
+
+      if (authHasSession(result)) {
+        router.push('/wizard');
+        return;
+      }
+
+      setSuccessMessage(
+        needsVerification
+          ? `${result.message} Check your email to verify your account, then sign in to continue setup.`
+          : `${result.message} You can sign in to continue.`
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.data && typeof err.data === 'object') {
-          const data = err.data as Record<string, string[]>;
+          const raw = err.data as Record<string, unknown>;
+          const fieldSource =
+            raw.error && typeof raw.error === 'object'
+              ? (raw.error as Record<string, string[]>)
+              : (raw as Record<string, string[]>);
           const newFieldErrors: Record<string, string> = {};
-          for (const [key, messages] of Object.entries(data)) {
+          for (const [key, messages] of Object.entries(fieldSource)) {
             if (Array.isArray(messages) && messages.length > 0) {
               newFieldErrors[key] = messages[0];
             }
@@ -101,6 +118,10 @@ export default function SignupPage() {
       setIsLoading(false);
     }
   };
+
+  function authHasSession(result: { access?: string; refresh?: string }): boolean {
+    return Boolean(result.access && result.refresh);
+  }
 
   const benefits = [
     'Create your online store in minutes',
@@ -144,6 +165,16 @@ export default function SignupPage() {
             <h1 className="mb-2 text-2xl font-bold text-gray-900">Create your account</h1>
             <p className="mb-6 text-gray-600">Get started with your free account</p>
 
+            {successMessage ? (
+              <div className="space-y-4">
+                <div className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">
+                  {successMessage}
+                </div>
+                <Button className="w-full" size="lg" onClick={() => router.push('/login')}>
+                  Go to sign in
+                </Button>
+              </div>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {error && (
                 <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -230,6 +261,7 @@ export default function SignupPage() {
                 Create Account
               </Button>
             </form>
+            )}
 
             <p className="mt-6 text-center text-sm text-gray-600">
               Already have an account?{' '}

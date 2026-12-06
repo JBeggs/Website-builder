@@ -47,7 +47,7 @@ export default function SettingsPage() {
       setCompany(updated);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
-    } catch (err) {
+    } catch {
       setError('Failed to save settings. Please try again.');
     } finally {
       setIsLoading(false);

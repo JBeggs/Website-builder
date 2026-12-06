@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { ExternalLink, Package, ShoppingCart, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { products as productsApi, categories as categoriesApi } from '@/lib/api';
@@ -34,6 +35,7 @@ const layoutStyles = {
 };
 
 export default function PreviewPage() {
+  const router = useRouter();
   const { company } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -225,7 +227,7 @@ export default function PreviewPage() {
             <p className="mt-1 text-gray-500">
               Add products from the wizard to see them here.
             </p>
-            <Button className="mt-4" onClick={() => window.location.href = '/wizard'}>
+            <Button className="mt-4" onClick={() => router.push('/wizard')}>
               Go to Wizard
             </Button>
           </div>

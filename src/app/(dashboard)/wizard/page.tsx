@@ -10,7 +10,6 @@ import {
   CheckCircle,
   ArrowRight,
   ArrowLeft,
-  Upload,
   Lock,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
@@ -33,6 +32,8 @@ import {
   type WizardFormFields,
 } from '@/lib/company-patch';
 import type { Company } from '@/lib/types';
+import { ProductsManager } from '@/components/products/products-manager';
+import { PublishPanel } from '@/components/publish/publish-panel';
 
 type WizardStep = {
   id: string;
@@ -439,34 +440,12 @@ function WizardFlow({ company, setCompany, canManageCompany }: WizardFlowProps) 
 
       case 'products':
         return (
-          <div className="space-y-6">
-            <div className="rounded-lg border-2 border-dashed border-gray-300 p-8 text-center">
-              <div className="mb-4 flex justify-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
-                  <Package className="h-8 w-8 text-gray-400" />
-                </div>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900">Add Your Products</h3>
-              <p className="mt-2 text-gray-500">
-                You can add products now or skip this step and add them later from your dashboard.
-              </p>
-              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                <Button variant="outline" disabled title="Coming in a future update">
-                  <Upload className="mr-2 h-4 w-4" />
-                  Import CSV (soon)
-                </Button>
-                <Button disabled title="Use the dashboard products UI when available">
-                  Add product manually (soon)
-                </Button>
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-blue-50 p-4">
-              <p className="text-sm text-blue-800">
-                <strong>Tip:</strong> You can always add products later from your dashboard.
-                The backend supports products with images, pricing, inventory tracking, and more.
-              </p>
-            </div>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              Add products now or skip this step — you can manage everything later from{' '}
+              <span className="font-medium">Products</span> in the dashboard.
+            </p>
+            <ProductsManager compact readOnly={readOnly} />
           </div>
         );
 
@@ -513,20 +492,28 @@ function WizardFlow({ company, setCompany, canManageCompany }: WizardFlowProps) 
 
       case 'complete':
         return (
-          <div className="py-8 text-center">
-            <div className="mb-6 flex justify-center">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
-                <CheckCircle className="h-10 w-10 text-green-600" />
+          <div className="space-y-8">
+            <div className="py-4 text-center">
+              <div className="mb-6 flex justify-center">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
+                  <CheckCircle className="h-10 w-10 text-green-600" />
+                </div>
               </div>
+              <h2 className="text-2xl font-bold text-gray-900">
+                {editMode ? 'Review complete' : 'Your store is ready!'}
+              </h2>
+              <p className="mt-2 text-gray-600">
+                {editMode
+                  ? 'Save company changes above, then publish to push your live storefront.'
+                  : 'Publish when you are ready to provision your GitHub repo and Vercel site.'}
+              </p>
             </div>
-            <h2 className="text-2xl font-bold text-gray-900">
-              {editMode ? 'Review complete' : 'Your store is ready!'}
-            </h2>
-            <p className="mt-2 text-gray-600">
-              {editMode
-                ? 'Use Save changes when you update company details or branding.'
-                : "You've completed the basic setup. You can now start adding products and sharing your store."}
-            </p>
+            <PublishPanel
+              company={company}
+              canManage={canManageCompany && !readOnly}
+              compact
+              onPublished={(url) => setCompany({ ...company, website: url })}
+            />
           </div>
         );
 

@@ -15,6 +15,13 @@ const quickActions = [
     color: 'bg-blue-500',
   },
   {
+    href: '/products',
+    icon: ShoppingBag,
+    title: 'Products',
+    description: 'Manage catalog and inventory',
+    color: 'bg-amber-500',
+  },
+  {
     href: '/composer',
     icon: Share2,
     title: 'Create Post',

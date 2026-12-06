@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { StorefrontShell } from '@/components/storefront/storefront-shell';
 import Link from 'next/link';
 import { Wand2, Share2, Store, Calendar, ArrowRight, CheckCircle } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
@@ -39,15 +40,22 @@ const benefits = [
   'CRM and invoicing included',
 ];
 
+const isStorefront = process.env.NEXT_PUBLIC_APP_MODE === 'storefront';
+
 export default function LandingPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
 
   useEffect(() => {
+    if (isStorefront) return;
     if (!isLoading && isAuthenticated) {
       router.push('/dashboard');
     }
   }, [isAuthenticated, isLoading, router]);
+
+  if (isStorefront) {
+    return <StorefrontShell view="home" />;
+  }
 
   if (isLoading) {
     return (

@@ -6,6 +6,8 @@ import type {
   Company,
   CompanyUpdatePayload,
   Product,
+  ProductCreatePayload,
+  ProductImageUpload,
   Category,
   Media,
 } from './types';
@@ -121,6 +123,23 @@ async function fetchApi<T>(
   }
 
   return response.json() as Promise<T>;
+}
+
+function unwrapList<T>(payload: unknown): T[] {
+  if (Array.isArray(payload)) return payload;
+  if (payload && typeof payload === 'object') {
+    const obj = payload as { data?: T[]; results?: T[] };
+    if (Array.isArray(obj.data)) return obj.data;
+    if (Array.isArray(obj.results)) return obj.results;
+  }
+  return [];
+}
+
+function unwrapData<T>(payload: unknown): T {
+  if (payload && typeof payload === 'object' && 'data' in payload) {
+    return (payload as { data: T }).data;
+  }
+  return payload as T;
 }
 
 async function refreshToken(refresh: string): Promise<AuthTokens> {
@@ -278,44 +297,84 @@ export const products = {
     if (params?.status) searchParams.set('status', params.status);
     if (params?.search) searchParams.set('search', params.search);
     const query = searchParams.toString();
-    const response = await fetchApi<{ results: Product[] }>(`/v1/products/${query ? `?${query}` : ''}`);
-    return response.results || [];
+    const response = await fetchApi<unknown>(`/v1/products/${query ? `?${query}` : ''}`);
+    return unwrapList<Product>(response);
   },
 
   async get(id: string): Promise<Product> {
-    return fetchApi(`/v1/products/${id}/`);
+    const response = await fetchApi<unknown>(`/v1/products/${id}/`);
+    return unwrapData<Product>(response);
   },
 
-  async create(data: Partial<Product>): Promise<Product> {
-    return fetchApi('/v1/products/', {
+  async create(data: ProductCreatePayload): Promise<Product> {
+    const response = await fetchApi<unknown>('/v1/products/', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    return unwrapData<Product>(response);
   },
 
-  async update(id: string, data: Partial<Product>): Promise<Product> {
-    return fetchApi(`/v1/products/${id}/`, {
+  async update(id: string, data: Partial<ProductCreatePayload>): Promise<Product> {
+    const response = await fetchApi<unknown>(`/v1/products/${id}/`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     });
+    return unwrapData<Product>(response);
   },
 
   async delete(id: string): Promise<void> {
-    return fetchApi(`/v1/products/${id}/`, { method: 'DELETE' });
+    await fetchApi(`/v1/products/${id}/`, { method: 'DELETE' });
+  },
+};
+
+export const productImages = {
+  async upload(file: File): Promise<ProductImageUpload> {
+    const tokens = getStoredTokens();
+    const companyId = getStoredCompanyId();
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const headers: Record<string, string> = {};
+    if (tokens?.access) headers.Authorization = `Bearer ${tokens.access}`;
+    if (companyId) headers['X-Company-Id'] = companyId;
+
+    const response = await fetch(`${API_BASE_URL}/v1/products/images/upload/`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+      const errObj =
+        data.error && typeof data.error === 'object'
+          ? (data.error as { message?: string }).message
+          : null;
+      throw new ApiError(
+        errObj || (typeof data.detail === 'string' ? data.detail : 'Image upload failed'),
+        response.status,
+        data
+      );
+    }
+
+    const payload = (await response.json()) as { data?: ProductImageUpload };
+    const row = unwrapData<ProductImageUpload>(payload);
+    return { id: row.id, url: row.url, thumbnail_url: row.thumbnail_url };
   },
 };
 
 export const categories = {
   async list(): Promise<Category[]> {
-    const response = await fetchApi<{ results: Category[] }>('/v1/categories/');
-    return response.results || [];
+    const response = await fetchApi<unknown>('/v1/categories/');
+    return unwrapList<Category>(response);
   },
 
-  async create(data: Partial<Category>): Promise<Category> {
-    return fetchApi('/v1/categories/', {
+  async create(data: { name: string; description?: string }): Promise<Category> {
+    const response = await fetchApi<unknown>('/v1/categories/', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    return unwrapData<Category>(response);
   },
 };
 
